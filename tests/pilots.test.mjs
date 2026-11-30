@@ -5,6 +5,8 @@ import {
   PILOT_CATALOG,
   PILOT_PULL_COST,
   abandonActivePilot,
+  contractCooldownRemainingMs,
+  collectFromBuilding,
   assignPilotDuty,
   crewDutyBonus,
   ensureCrew,
@@ -91,6 +93,12 @@ test("crewed flight locks pilot until safe landing, awards XP, and strands on cr
   assert.ok(flyingPilot.xp >= 40);
 
   // Abandoning an in-flight pilot strands them until recovery fee is paid
+  const cooldown = restored.program.contractCooldowns.sounding;
+  assert.equal(contractCooldownRemainingMs(restored.program, "sounding", cooldown - 1), 1);
+  assert.equal(contractCooldownRemainingMs(restored.program, "sounding", cooldown), 0);
+  restored.program.contractCooldowns.sounding = Date.now() - 1;
+  restored.program.collectors.propellant = 350;
+  assert.equal(collectFromBuilding(restored.program, "refinery").collected, 350);
   const staged2 = prepareContractBlueprint(restored.program, "sounding", bp.id, starter.id);
   assert.equal(staged2.error, "");
   assert.equal(payLaunch(restored.program), "");

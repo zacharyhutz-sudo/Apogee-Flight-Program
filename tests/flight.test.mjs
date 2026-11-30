@@ -23,6 +23,7 @@ import { canHighWarp, canMidWarp, HIGH_WARP_ALT, MID_WARP_ALT,
 } from "../src/sim/flight.ts";
 import { coast } from "../src/sim/coast.ts";
 import { fresh, validate } from "../src/persistence/save.ts";
+import { flyToOrbit } from "./helpers/manual-orbit.mjs";
 
 const near = (actual, expected, tol) =>
   assert.ok(
@@ -41,21 +42,6 @@ function apsides(pe = 55000, ap = 55000, retro = false) {
     vy: Math.sqrt(MU * (2 / ra - 2 / (rp + ra))) * (retro ? -1 : 1),
     mode: "manual",
   });
-  return s;
-}
-
-function guided(delay = 0) {
-  const s = initial();
-  s.status = "flying";
-  let emptyAt = 0;
-  for (let i = 0; i < 6000; i++) {
-    step(s);
-    if (!s.fuel[0] && !s.stage) {
-      emptyAt ||= s.t;
-      if (s.t - emptyAt >= delay) stage(s);
-    }
-    if (s.orbitEarned && !s.throttle) break;
-  }
   return s;
 }
 
@@ -126,9 +112,9 @@ test("world-fixed heading points up at North Pole and down at South Pole", () =>
   near(Math.abs(headingVector(south).angle), Math.PI, 1e-9);
 });
 
-test("guided flight reaches SFS-scale low Earth orbit with prompt and delayed staging", () => {
+test("manual ascent reaches a stable Earth orbit with prompt and delayed staging", () => {
   for (const delay of [0, 4, 8]) {
-    const s = guided(delay),
+    const s = flyToOrbit(initial(), { stagingDelay: delay }),
       o = orbit(s);
     assert.ok(s.orbitEarned, `delay=${delay} failed orbit: pe=${o.pe} ap=${o.ap}`);
     assert.ok(o.pe >= AIR);
@@ -197,14 +183,14 @@ test("atmosphere, thrust and impact block warp; eccentric coast stops before ent
 test("prograde and retrograde burns move the opposite apsis", () => {
   const start = apsides(55000, 120000),
     before = orbit(start);
-  for (const mode of ["prograde", "retrograde"]) {
+  for (const [pitch, direction] of [[90, 1], [-90, -1]]) {
     const s = structuredClone(start);
     stage(s);
-    s.mode = mode;
+    s.pitch = pitch;
     s.throttle = 0.3;
     for (let i = 0; i < 60; i++) step(s);
     assert.ok(
-      mode === "prograde" ? orbit(s).pe > before.pe : orbit(s).pe < before.pe,
+      direction * (orbit(s).pe - before.pe) > 0,
     );
   }
 });

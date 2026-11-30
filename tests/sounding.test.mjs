@@ -27,8 +27,8 @@ test("Sounding locks the staged blueprint and charges its quoted price at igniti
   const { flight } = prepareSoundingBlueprint(p, arrowId);
   assert.ok(flight);
   save.flight = flight;
-  assert.equal(p.credits, 600);
-  assert.equal(p.propellant, 900);
+  assert.equal(p.credits, 850);
+  assert.equal(p.propellant, 600);
   p.blueprints.find((b) => b.id === arrowId).parts.push({
     uid: "extra-tank",
     partId: "tank_m",
@@ -40,19 +40,19 @@ test("Sounding locks the staged blueprint and charges its quoted price at igniti
   assert.equal(staged.vehicleName, "Sounding Arrow");
   assert.equal(staged.blueprintParts.length, 3);
   assert.equal(quote(restored, "sounding").hardwareCost, 300);
-  assert.equal(quote(restored, "sounding").propellantCost, 180);
+  assert.equal(quote(restored, "sounding").propellantCost, 120);
 
   restored.propellant = 100;
-  assert.match(payLaunch(restored), /Need 80 more Propellant/);
-  assert.equal(restored.credits, 600);
+  assert.match(payLaunch(restored), /Need 20 more Propellant/);
+  assert.equal(restored.credits, 850);
   assert.equal(restored.paid, false);
-  restored.propellant = 900;
+  restored.propellant = 600;
   assert.equal(payLaunch(restored), "");
   staged.status = "flying";
   assert.equal(stage(staged), false);
   assert.match(payLaunch(restored), /already dispatched/);
-  assert.equal(restored.credits, 300);
-  assert.equal(restored.propellant, 720);
+  assert.equal(restored.credits, 550);
+  assert.equal(restored.propellant, 480);
   assert.equal(reload({ ...save, program: restored, flight: staged }).program.paid, true);
 });
 
@@ -61,7 +61,8 @@ test("Both Workshop rockets earn one Sounding payout and keep their reports afte
     const save = fresh();
     const p = save.program;
     if (addTank) {
-      p.blueprints.find((b) => b.id === arrowId).parts.push({
+      // Insert the tank between the pod and engine, in the same fuel column.
+      p.blueprints.find((b) => b.id === arrowId).parts.splice(2, 0, {
         uid: "extra-tank",
         partId: "tank_m",
         stage: 0,
@@ -95,5 +96,5 @@ test("Both Workshop rockets earn one Sounding payout and keep their reports afte
     return report;
   });
   assert.equal(reports[1].hardwareSpent - reports[0].hardwareSpent, 140);
-  assert.equal(reports[1].propellantSpent - reports[0].propellantSpent, 360);
+  assert.equal(reports[1].propellantSpent - reports[0].propellantSpent, 320);
 });

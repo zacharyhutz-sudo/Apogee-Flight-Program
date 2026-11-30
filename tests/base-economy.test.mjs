@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canAffordUpgrade, clearObstacle, collectResource, getStorageCaps,
+import { canAffordUpgrade, clearObstacle, collectResource, completeFinishedUpgrades, getStorageCaps,
   inspectContractBlueprint, place, placement, prepareContractBlueprint,
   reclaimCost, reclaimTile, startProgram, terrain, tileTerrain, upgrade, upgradeCost } from "../src/program/program.ts";
 import { fresh, validate } from "../src/persistence/save.ts";
@@ -21,14 +21,14 @@ test("old saves can clear a grove and rocks, build, reload and reclaim the coast
     assert.notEqual(clearObstacle(p, x, y), "");
     assert.equal(p.propellant, before - cost);
   }
-  assert.equal(p.propellant, 750);
+  assert.equal(p.propellant, 450);
   assert.equal(reclaimCost(p), coastPrice);
   assert.equal(place(p, "foundry", 0, 3), "");
   const restored = validate(JSON.parse(JSON.stringify(save))).program;
   assert.equal(tileTerrain(restored, 0, 1), "land");
   assert.equal(tileTerrain(restored, 1, 2), "land");
   assert.equal(restored.buildings.find(b => b.x === 0 && b.y === 3)?.kind, "foundry");
-  assert.equal(restored.propellant, 675);
+  assert.equal(restored.propellant, 350);
 });
 
 test("every natural obstacle has a fixed price and insufficient fuel leaves the plot untouched", () => {
@@ -53,10 +53,10 @@ test("every natural obstacle has a fixed price and insufficient fuel leaves the 
 test("foundry purchases charge each resource once, preserve free moves and level the selected building", () => {
   const p = startProgram();
   const target = { x: 3, y: 1 };
-  p.credits = 300;
-  p.propellant = 74;
+  p.credits = 600;
+  p.propellant = 99;
   assert.match(place(p, "foundry", target.x, target.y), /1 Prop/);
-  assert.equal(p.credits, 300);
+  assert.equal(p.credits, 600);
   p.propellant++;
   assert.equal(place(p, "foundry", target.x, target.y), "");
   assert.deepEqual([p.credits, p.propellant], [0, 0]);
@@ -64,16 +64,26 @@ test("foundry purchases charge each resource once, preserve free moves and level
   p.propellant = 50;
   assert.equal(clearObstacle(p, moved.x, moved.y), "");
   assert.equal(place(p, "foundry", moved.x, moved.y, target), "");
+  assert.deepEqual([p.credits, p.propellant], [0, 0]);
   p.buildings.find(b => b.kind === "command").level = 4;
-  for (const [current, credits, propellant] of [[1, 750, 100], [2, 3000, 300], [3, 10500, 750]]) {
+  const foundry = p.buildings.find(b => b.x === moved.x && b.y === moved.y);
+  let now = 1_000_000;
+  for (const [current, credits, propellant] of [[1, 1400, 150], [2, 6000, 450], [3, 22000, 1200]]) {
     assert.deepEqual(upgradeCost("foundry", current), { credits, propellant, research: 0 });
     p.credits = credits;
     p.propellant = propellant - 1;
-    assert.match(upgrade(p, "foundry", moved), /1 Prop/);
+    assert.match(upgrade(p, "foundry", moved, now), /1 Prop/);
     assert.equal(p.credits, credits);
     p.propellant++;
-    assert.equal(upgrade(p, "foundry", moved), "");
+    assert.equal(upgrade(p, "foundry", moved, now), "");
     assert.deepEqual([p.credits, p.propellant], [0, 0]);
+    const finishAt = foundry.upgradingUntilMs;
+    assert.ok(finishAt > now);
+    assert.equal(foundry.level, current);
+    assert.equal(completeFinishedUpgrades(p, finishAt - 1), 0);
+    assert.equal(completeFinishedUpgrades(p, finishAt), 1);
+    assert.equal(foundry.level, current + 1);
+    now = finishAt;
   }
   assert.deepEqual(p.buildings.filter(b => b.kind === "foundry").map(b => b.level), [1, 4]);
 });

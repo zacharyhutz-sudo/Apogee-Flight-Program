@@ -10,12 +10,12 @@ test("store overfill survives ticks, capped rewards and save validation", () => 
   exchangeNovaShard(p, "credits");
   exchangeNovaShard(p, "propellant");
   tickEconomy(p, 120);
-  assert.equal(p.credits, 2300);
+  assert.equal(p.credits, 2850);
   assert.equal(collectResource(p, "credits").collected, 0);
-  assert.equal(applyContractReward(p, "sounding").state.credits, 2300);
+  assert.equal(applyContractReward(p, "sounding").state.credits, 2850);
   const restored = validate(JSON.parse(JSON.stringify(save))).program;
-  assert.equal(restored.credits, 2300);
-  assert.equal(restored.propellant, 1350);
+  assert.equal(restored.credits, 2850);
+  assert.equal(restored.propellant, 1600);
 });
 
 test("boosting one facility leaves another timer alone and completes the last partial boost once", () => {

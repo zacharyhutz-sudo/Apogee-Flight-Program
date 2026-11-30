@@ -358,8 +358,14 @@ export function validate(raw: unknown): Snapshot {
   if (record(program) && Array.isArray(program.buildings)) {
     const pObj = program as unknown as Program;
     const caps = getWalletLimits(pObj);
-    if (typeof pObj.credits === "number") pObj.credits = clamp(pObj.credits, 0, caps.credits);
-    if (typeof pObj.propellant === "number") pObj.propellant = clamp(pObj.propellant, 0, caps.propellant);
+    // Keep over-cap balances from older economy settings loadable. Invalid
+    // balances must reach validProgram unchanged so it can reject them.
+    if (Number.isSafeInteger(pObj.credits) && pObj.credits >= 0) {
+      pObj.credits = Math.min(pObj.credits, caps.credits);
+    }
+    if (Number.isFinite(pObj.propellant) && pObj.propellant >= 0) {
+      pObj.propellant = Math.min(pObj.propellant, caps.propellant);
+    }
     if (!record(pObj.contractCooldowns)) pObj.contractCooldowns = {};
   }
   if (!validProgram(program, f)) return invalid();
