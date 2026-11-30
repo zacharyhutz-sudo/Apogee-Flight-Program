@@ -1252,7 +1252,7 @@ export function tickEconomy(p: Program, dtSimSec: number) {
   p.collectors = next.collectors;
   p.simTimeSec = next.simTimeSec;
   p.elapsed = next.elapsed;
-  p.warpAlert = tickLunarColony(p.lunar, dtSimSec);
+  tickLunarColony(p.lunar, dtSimSec);
 }
 
 export function costShortfall(state: Program, cost: Cost): string {

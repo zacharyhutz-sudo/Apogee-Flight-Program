@@ -1,198 +1,240 @@
 import { useState } from "react";
 import {
-  Building2,
-  Droplets,
-  Flame,
-  FlaskConical,
-  Gem,
-  Globe,
-  Rocket,
-  Sun,
-  TriangleAlert,
-  Zap,
+  Building2, Droplets, Flame, FlaskConical, Gem, List, Move, Rocket, Sun, TriangleAlert, X, Zap,
 } from "lucide-react";
 import {
-  LUNAR_FACILITIES,
-  LUNAR_KINDS,
-  lunarCaps,
-  lunarLevel,
-  lunarPowerBalance,
-  type LunarKind,
+  LUNAR_FACILITIES, LUNAR_KINDS, LUNAR_SIZE, freeLunarPlot, lunarCanStandby, lunarCaps, lunarDraw,
+  lunarLaunchIssue, lunarLevel, lunarNeedsSurvey, lunarPlacement, lunarPowerBalance, lunarRecoveryLoad,
+  lunarStandbyIssue, lunarUpgradePreview, sameLunarTile,
+  type LunarKind, type LunarTile,
 } from "../program/lunar";
-import type { useMission } from "./useMission";
+import { LunarScene } from "../game/scenes/LunarScene";
+import { BaseNavigator, type BaseDestination } from "./BaseNavigator";
+import { Dialog } from "./Dialog";
+import { hasResumableFlight, type useMission } from "./useMission";
 
-const icons: Record<LunarKind, typeof Sun> = {
-  hub: Building2,
-  solar: Sun,
-  extractor: Gem,
-  isru: Flame,
-  refuel: Rocket,
-  science: FlaskConical,
-};
+const icons = { hub: Building2, solar: Sun, extractor: Gem, isru: Flame, refuel: Rocket, science: FlaskConical };
+const signed = (power: number) => power >= 0 ? `+${power}` : String(power);
 
-export function LunarSite({
-  mission: m,
-  onEarth,
-}: {
+export function LunarSite({ mission: m, bases, onBase }: {
   mission: ReturnType<typeof useMission>;
-  onEarth: () => void;
+  bases: BaseDestination[];
+  onBase: (base: BaseDestination) => void;
 }) {
   const c = m.mission.program.lunar;
-  const pwr = lunarPowerBalance(c);
+  const power = lunarPowerBalance(c);
   const caps = lunarCaps(c);
-  const [msg, setMsg] = useState("");
+  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | null>(null);
+  const [selected, setSelected] = useState<LunarKind>();
+  const [placement, setPlacement] = useState<{ kind: LunarKind; tile: LunarTile; from?: LunarTile }>();
+  const [message, setMessage] = useState("");
+  const recovery = lunarRecoveryLoad(c);
+  const survey = lunarNeedsSurvey(c);
+  const installed = c.buildings.find(b => b.kind === selected);
+  const launchIssue = lunarLaunchIssue(c);
+  const resumable = hasResumableFlight(m.mission);
+  const oreReady = Math.min(Math.floor(c.hoppers.ore), Math.max(0, Math.floor(caps.ore - c.exoticOre)));
+  const iceReady = Math.min(Math.floor(c.hoppers.ice), Math.max(0, Math.floor(caps.ice - c.waterIce)));
+  const propReady = Math.min(Math.floor(c.hoppers.propellant), Math.max(0, Math.floor(caps.propellant - c.propellant)));
+  const researchReady = Math.floor(c.hoppers.research);
+  const oreCollector = survey || !lunarLevel(c, "extractor") ? "hub" : "extractor";
+  const collectLabel: Partial<Record<LunarKind, string>> = {
+    [oreCollector]: [oreReady ? `${oreReady} Ore` : "", iceReady ? `${iceReady} Ice` : ""].filter(Boolean).join(" + "),
+    isru: propReady ? `${propReady} Propellant` : "",
+    science: researchReady ? `${researchReady} RD` : "",
+  };
 
-  function handleCollect(k: LunarKind) {
-    const txt = m.collectLunarFacility(k);
-    if (txt) setMsg(`Collected ${txt}`);
+  function collect(kind: LunarKind) {
+    const text = m.collectLunarFacility(kind === "hub" ? "extractor" : kind);
+    if (text) setMessage(text);
   }
 
-  function handleUpgrade(k: LunarKind) {
-    const err = m.upgradeLunarFacility(k);
-    setMsg(err || `${LUNAR_FACILITIES[k].shortName} upgraded!`);
+  const badges: Parameters<typeof LunarScene>[0]["badges"] = {};
+  if (collectLabel[oreCollector]) badges[oreCollector] = { label: "◆", color: "#b2b5fa", collect: () => collect(oreCollector) };
+  if (propReady) badges.isru = { label: "▲", color: "#7ee8de", collect: () => collect("isru") };
+  if (researchReady) badges.science = { label: "R", color: "#f0d6fc", collect: () => collect("science") };
+
+  function inspect(kind?: LunarKind) {
+    setSelected(kind);
+    setModal(null);
+    setMessage("");
+  }
+  function chooseTile(tile: LunarTile) {
+    if (placement) {
+      setPlacement({ ...placement, tile });
+      setMessage("");
+    } else {
+      inspect(c.buildings.find(b => sameLunarTile(b.tile, tile))?.kind);
+    }
+  }
+  function beginPlacement(kind: LunarKind, from?: LunarTile) {
+    const tile = from ?? freeLunarPlot(c, kind);
+    if (!tile) {
+      setMessage("No empty lunar plots.");
+      return;
+    }
+    inspect();
+    setPlacement({ kind, tile, from });
+  }
+  function confirmPlacement() {
+    if (!placement) return;
+    const { kind, tile, from } = placement;
+    const issue = from ? m.editLunarFacility({ kind, tile, from }) : m.upgradeLunarFacility(kind, tile, 0);
+    if (issue) {
+      setMessage(issue);
+      return;
+    }
+    setPlacement(undefined);
+    inspect(kind);
+  }
+  function toggleStandby(kind: LunarKind, standby: boolean) {
+    const issue = m.editLunarFacility({ kind, standby });
+    setMessage(issue || `${LUNAR_FACILITIES[kind].shortName} ${standby ? "on standby" : "online"}`);
+  }
+  function launch() {
+    if (resumable) setModal("replace");
+    else {
+      const issue = m.launchFromMoon();
+      if (issue) setMessage(issue);
+    }
   }
 
-  const canMoonLaunch = lunarLevel(c, "refuel") >= 1;
+  const current = selected && LUNAR_FACILITIES[selected];
+  const preview = selected ? lunarUpgradePreview(c, selected) : undefined;
+  const recoveryAction = recovery && <button className="secondary" onClick={() => toggleStandby(recovery.kind, true)}>
+    Pause {LUNAR_FACILITIES[recovery.kind].shortName === "Moon Pad" ? "pad" : LUNAR_FACILITIES[recovery.kind].shortName}
+    {" · "}{signed(-lunarDraw(recovery))} power
+  </button>;
 
-  return (
-    <main className="game lunar-game" aria-label="Lunar Outpost">
-      <header className="lunar-top">
-        <button
-          className="insignia"
-          aria-label="Return to Earth base"
-          title="Earth Base"
-          onClick={onEarth}
-        >
-          <Globe />
+  return <main className="game lunar-game" aria-label="Lunar Outpost">
+    <LunarScene colony={c} selected={placement?.tile ?? installed?.tile} placing={placement?.kind}
+      badges={badges} onTile={chooseTile} />
+    <div className="site-vignette" />
+    <div className="site-hud lunar-hud">
+      <header className="lunar-res-bar" aria-label="Lunar colony resources">
+        {[
+          { label: "Ore", title: "Exotic Ore", Icon: Gem, value: c.exoticOre, cap: caps.ore, color: "#b2b5fa" },
+          { label: "Ice", title: "Water Ice", Icon: Droplets, value: c.waterIce, cap: caps.ice, color: "#a1ddeb" },
+          { label: "Propellant", title: "Lunar Propellant", Icon: Flame, value: c.propellant, cap: caps.propellant, color: "#7ee8de" },
+        ].map(({ label, title, Icon, value, cap, color }) => <div className="res-pill lunar-resource" key={label} title={title}>
+          <span><Icon size={14} style={{ color }} /><small>{label}</small></span>
+          <strong>{Math.floor(value)}<small>/{cap}</small></strong>
+        </div>)}
+        <button className={`res-pill lunar-resource lunar-power${power.net < 0 ? " deficit" : ""}`}
+          onClick={() => setModal("power")} aria-label={`Power balance ${signed(power.net)}`} title="Power details">
+          <span><Zap size={14} /><small>Power</small></span><strong>{signed(power.net)}</strong>
         </button>
-        <div className="lunar-res-bar" aria-label="Lunar colony resources">
-          <div className="l-pill ore" title="Exotic Ore">
-            <Gem size={14} />
-            <strong>{Math.floor(c.exoticOre)}</strong>
-            <small>/{caps.ore}</small>
-          </div>
-          <div className="l-pill ice" title="Water Ice">
-            <Droplets size={14} />
-            <strong>{Math.floor(c.waterIce)}</strong>
-            <small>/{caps.ice}</small>
-          </div>
-          <div className="l-pill prop" title="Lunar Propellant">
-            <Flame size={14} />
-            <strong>{Math.floor(c.propellant)}</strong>
-            <small>/{caps.propellant}</small>
-          </div>
-          <div
-            className={"l-pill pwr" + (pwr.net < 0 ? " deficit" : "")}
-            title="Power Balance"
-          >
-            <Zap size={14} />
-            <strong>{pwr.net >= 0 ? `+${pwr.net}` : pwr.net}</strong>
-          </div>
-        </div>
       </header>
 
-      {pwr.net < 0 && (
-        <div className="lunar-alert" role="alert">
-          <TriangleAlert size={15} />
-          Power deficit! Build or upgrade Lunar Solar Array.
+      <div className="lunar-tools">
+        <BaseNavigator bases={bases} current="sol/moon" visit={onBase} />
+        <button className="lunar-facilities-btn" aria-label="Inspect Moon facilities" onClick={() => setModal("inspect")}><List /></button>
+      </div>
+
+      {(power.net < 0 || survey) && !placement && <section className="lunar-warning" aria-label="Lunar recovery">
+        <div><TriangleAlert size={17} />
+          <span>{power.net < 0 ? `Power short by ${-power.net}.` : "Extractor supplies needed."}
+            {survey ? " Survey the surface from the Hub." : recovery ? " Pause the highlighted load to free up power." : ""}</span>
         </div>
-      )}
+        {recoveryAction}
+        {survey && !recovery && <button onClick={() => inspect("hub")}>Surface survey</button>}
+        {!survey && !recovery && <button onClick={() => inspect("extractor")}>Inspect extractor</button>}
+      </section>}
 
-      {msg && (
-        <div className="lunar-toast" role="status">
-          {msg}
+      {placement && <section className="moon-inspector" aria-label="Choose lunar tile" tabIndex={0}
+        onKeyDown={event => {
+          const offset = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+          if (!offset || event.target !== event.currentTarget) return;
+          event.preventDefault();
+          chooseTile({
+            x: Math.min(LUNAR_SIZE - 1, Math.max(0, placement.tile.x + offset[0])),
+            y: Math.min(LUNAR_SIZE - 1, Math.max(0, placement.tile.y + offset[1])),
+          });
+        }}>
+        <h2>{placement.from ? "Move" : "Place"} {LUNAR_FACILITIES[placement.kind].shortName}</h2>
+        <p>{lunarPlacement(c, placement.kind, placement.tile) || `Tile ${placement.tile.x + 1}, ${placement.tile.y + 1} · Tap a tile or use arrow keys`}</p>
+        <div className="moon-actions">
+          <button onClick={() => { setPlacement(undefined); inspect(placement.from ? placement.kind : undefined); }}>Cancel</button>
+          <button className="primary" disabled={Boolean(lunarPlacement(c, placement.kind, placement.tile))}
+            onClick={confirmPlacement}>Confirm placement</button>
         </div>
-      )}
+      </section>}
 
-      <section className="lunar-grid" aria-label="Lunar Outpost facilities">
-        {LUNAR_KINDS.map((k) => {
-          const def = LUNAR_FACILITIES[k];
-          const lv = lunarLevel(c, k);
-          const Icon = icons[k];
-          const nextCost = lv < 4 ? def.costs[lv] : null;
-          const pDelta = def.powerDelta[Math.max(0, lv - 1)];
-          const hopperReady =
-            k === "extractor"
-              ? Math.floor(c.hoppers.ore) >= 1 || Math.floor(c.hoppers.ice) >= 1
-              : k === "isru"
-                ? Math.floor(c.hoppers.propellant) >= 1
-                : k === "science"
-                  ? Math.floor(c.hoppers.research) >= 1
-                  : false;
-          const hopperLabel =
-            k === "extractor"
-              ? `+${Math.floor(c.hoppers.ore)} Ore · +${Math.floor(c.hoppers.ice)} Ice`
-              : k === "isru"
-                ? `+${Math.floor(c.hoppers.propellant)} Prop`
-                : k === "science"
-                  ? `+${Math.floor(c.hoppers.research)} RD`
-                  : "";
+      {selected && preview && current && !placement && <section className="moon-inspector" aria-label="Lunar facility inspector">
+        <header>
+          <div><h2>{current.name}</h2><p>{installed ? `Lv ${installed.level}/4 · ${installed.standby ? "Standby" : `${signed(lunarDraw(installed))} power`}` : "Unbuilt"}</p></div>
+          <button aria-label="Close lunar facility" onClick={() => inspect()}><X size={16} /></button>
+        </header>
+        <p>{current.role}</p>
+        {selected === "hub" && survey && <p>Surface survey · 15 Ore/h · 20 Ice/h<br />
+          {c.hoppers.ore.toFixed(1)} Ore · {c.hoppers.ice.toFixed(1)} Ice readying
+          {!oreReady && !iceReady && c.exoticOre < caps.ore && c.waterIce < caps.ice &&
+            ` · Next unit in ${Math.ceil(Math.min((1 - c.hoppers.ore % 1) * 240, (1 - c.hoppers.ice % 1) * 180))}s`}
+        </p>}
+        {preview.cost && <p>{preview.cost.ore} Ore + {preview.cost.ice} Ice · Grid {signed(preview.grid)} → {signed(preview.projected)}
+          {preview.standby && " · Builds on standby"}</p>}
+        {preview.issues.length > 0 && <p className="moon-blocker">{preview.issues.join(" · ")}</p>}
+        {installed?.standby && <p>Power on · Grid {signed(power.net)} → {signed(power.net + lunarDraw(installed))}</p>}
+        <div className="moon-actions">
+          {collectLabel[selected] && <button className="secondary" onClick={() => collect(selected)}>Collect {collectLabel[selected]}</button>}
+          {installed?.tile && <button aria-label="Move facility" onClick={() => beginPlacement(selected, installed.tile)}><Move size={16} />Move</button>}
+          {installed && lunarCanStandby(selected) && <button
+            disabled={Boolean(lunarStandbyIssue(c, selected, !installed.standby))}
+            onClick={() => toggleStandby(selected, !installed.standby)}>
+            {installed.standby ? "Power on" : "Standby"}
+          </button>}
+          {preview.cost && <button className="primary" disabled={preview.issues.length > 0} onClick={() => {
+            if (installed) {
+              const issue = m.upgradeLunarFacility(selected, undefined, installed.level);
+              setMessage(issue || `${current.shortName} upgraded`);
+            } else beginPlacement(selected);
+          }}>{installed ? "Upgrade" : "Place facility"}</button>}
+          {selected === "refuel" && !launchIssue && <button onClick={launch}><Rocket size={16} />Launch</button>}
+        </div>
+      </section>}
 
-          return (
-            <article
-              key={k}
-              className={"lunar-card" + (lv === 0 ? " unbuilt" : "")}
-            >
-              <div className="lunar-card-head">
-                <div className="lunar-card-title">
-                  <Icon size={18} />
-                  <div>
-                    <h3>{def.name}</h3>
-                    <small>{def.role}</small>
-                  </div>
-                </div>
-                <span className="lv-badge">
-                  {lv > 0 ? `Lv ${lv}/4` : "Unbuilt"}
-                </span>
-              </div>
-
-              <div className="lunar-card-meta">
-                <span className={pDelta >= 0 ? "pwr-pos" : "pwr-neg"}>
-                  {pDelta >= 0 ? `+${pDelta} PWR` : `${pDelta} PWR`}
-                </span>
-                {hopperReady && (
-                  <button
-                    className="collect-chip"
-                    onClick={() => handleCollect(k)}
-                  >
-                    Tap {hopperLabel}
-                  </button>
-                )}
-              </div>
-
-              {nextCost && (
-                <button
-                  className="primary lunar-upg-btn"
-                  disabled={
-                    c.exoticOre < nextCost.ore ||
-                    c.waterIce < nextCost.ice ||
-                    (k !== "hub" && lv + 1 > lunarLevel(c, "hub"))
-                  }
-                  onClick={() => handleUpgrade(k)}
-                >
-                  {lv === 0 ? "Build" : "Upgrade"} · {nextCost.ore} Ore
-                  {nextCost.ice > 0 ? ` + ${nextCost.ice} Ice` : ""}
-                </button>
-              )}
-            </article>
-          );
-        })}
-      </section>
-
-      <footer className="lunar-dock">
-        <button onClick={onEarth}>
-          <Globe size={16} />
-          Earth Base
-        </button>
-        <button
-          className="primary"
-          disabled={!canMoonLaunch}
-          onClick={m.launchFromMoon}
-        >
-          <Rocket size={16} />
-          {canMoonLaunch ? "Launch from Moon" : "Build Moon Pad"}
-        </button>
+      {message && <div className="moon-feedback" role="status">{message}
+        <button aria-label="Dismiss message" onClick={() => setMessage("")}><X size={14}/></button>
+      </div>}
+      <footer className="site-dock lunar-dock">
+        <button className="secondary" onClick={() => setModal("facilities")}><Building2 />Build</button>
+        <button className="primary" onClick={() => launchIssue ? inspect("refuel") : launch()}
+          title={launchIssue || "Launch from Moon"}><Rocket />{launchIssue ? "Moon Pad" : "Launch"}</button>
+        {resumable && <button onClick={m.resumeMoonFlight} aria-label="Resume flight"><Rocket />Resume</button>}
       </footer>
-    </main>
-  );
+    </div>
+
+    {(modal === "facilities" || modal === "inspect") && <Dialog
+      title={modal === "inspect" ? "Installed facilities" : "Lunar facilities"} close={() => setModal(null)}>
+      <ul className="moon-facility-list">{LUNAR_KINDS.filter(kind => modal === "facilities" || lunarLevel(c, kind)).map(kind => {
+        const def = LUNAR_FACILITIES[kind], Icon = icons[kind];
+        const level = lunarLevel(c, kind);
+        return <li key={kind}><button onClick={() => { setPlacement(undefined); inspect(kind); }}>
+          <Icon size={18}/><span><strong>{def.name}</strong><small>{def.role}</small></span>
+          <small>{level ? `Lv ${level}` : "Unbuilt"}</small>
+        </button></li>;
+      })}</ul>
+    </Dialog>}
+    {modal === "power" && <Dialog title="Lunar power" close={() => setModal(null)}>
+      <div className="moon-power-sheet">
+        <p>{power.produced} generated · {power.consumed} used · {signed(power.net)} net</p>
+        <ul>{c.buildings.map(b => <li key={b.kind}>
+          <button onClick={() => { setPlacement(undefined); inspect(b.kind); }}>
+            {LUNAR_FACILITIES[b.kind].name}<strong>{b.standby ? "Standby" : signed(lunarDraw(b))}</strong>
+          </button>
+        </li>)}</ul>
+        {recoveryAction}
+        {survey && <button onClick={() => { setPlacement(undefined); inspect("hub"); }}>Open Surface survey</button>}
+      </div>
+    </Dialog>}
+    {modal === "replace" && <Dialog title="Replace flight?" tone="warning" close={() => setModal(null)}>
+      <p className="moon-replace-copy">Launching a new flight from the Moon replaces your current flight.</p>
+      <div className="moon-actions moon-replace-copy">
+        <button onClick={() => setModal(null)}>Cancel</button>
+        <button className="primary" onClick={() => { const issue = m.launchFromMoon(true); if (issue) { setMessage(issue); setModal(null); } }}>
+          Launch from Moon
+        </button>
+      </div>
+    </Dialog>}
+  </main>;
 }

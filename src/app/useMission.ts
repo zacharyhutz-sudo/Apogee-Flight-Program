@@ -35,7 +35,7 @@ import {
   type Sortie,
 } from "../program/program";
 import type { RocketBlueprint } from "../program/workshop";
-import { buildOrUpgradeLunar, collectLunar, type LunarKind } from "../program/lunar";
+import { buildOrUpgradeLunar, collectLunar, lunarLaunchIssue, moveLunar, setLunarStandby, type LunarKind, type LunarTile } from "../program/lunar";
 import { useEffect, useRef, useState } from "react";
 import {
   STEP,
@@ -74,6 +74,11 @@ import {
 export type PendingContract =
   | { kind: "fixed"; job: Job }
   | { kind: "rotating"; offer: RotatingContract };
+
+export function hasResumableFlight(data: Snapshot) {
+  return data.flight.status === "flying" ||
+    (data.flight.status === "pad" && (data.program.sortie !== "practice" || data.flight.launchOrigin === "moon"));
+}
 
 export function useMission() {
   const mission = useRef(fresh()),
@@ -250,7 +255,9 @@ export function useMission() {
     if (!ready.current) return;
     const prog = mission.current.program;
     const { credits, propellant } = prog;
-    const reason = payLaunch(prog);
+    const reason = vessel.current.launchOrigin === "moon"
+      ? lunarLaunchIssue(prog.lunar) || payLaunch(prog)
+      : payLaunch(prog);
     if (reason) {
       setNotice(reason);
       return;
@@ -623,9 +630,9 @@ export function useMission() {
     return res.text;
   }
 
-  function upgradeLunarFacility(kind: LunarKind) {
+  function upgradeLunarFacility(kind: LunarKind, tile?: LunarTile, expectedLevel?: number) {
     if (!ready.current) return "Save is still loading.";
-    const err = buildOrUpgradeLunar(mission.current.program.lunar, kind);
+    const err = buildOrUpgradeLunar(mission.current.program.lunar, kind, tile, expectedLevel);
     if (!err) {
       save();
       refresh();
@@ -633,9 +640,32 @@ export function useMission() {
     return err;
   }
 
-  function launchFromMoon() {
-    if (!ready.current) return;
+  function editLunarFacility(action: { kind: LunarKind; standby: boolean } | { kind: LunarKind; tile: LunarTile; from: LunarTile }) {
+    if (!ready.current) return "Save is still loading.";
+    const colony = mission.current.program.lunar;
+    const issue = "standby" in action
+      ? setLunarStandby(colony, action.kind, action.standby)
+      : moveLunar(colony, action.kind, action.tile, action.from);
+    if (!issue) {
+      save();
+      refresh();
+    }
+    return issue;
+  }
+
+  function resumeMoonFlight() {
     const data = mission.current;
+    if (!ready.current || !hasResumableFlight(data)) return;
+    change(() => { data.view = "flight"; });
+  }
+
+  function launchFromMoon(replaceConfirmed = false) {
+    if (!ready.current) return "Save is still loading.";
+    const data = mission.current;
+    const issue = lunarLaunchIssue(data.program.lunar);
+    if (issue) return issue;
+    if (hasResumableFlight(data) && !replaceConfirmed) return "Confirm replacing the current flight.";
+    const abandonNote = hasResumableFlight(data) ? abandonActivePilot(data.program) : "";
     const f = prepare(data.program, "practice");
     f.body = "moon";
     f.launchOrigin = "moon";
@@ -644,9 +674,13 @@ export function useMission() {
     f.moonVisited = true;
     data.flight = f;
     data.log = [{ t: 0, text: "Lunar Refuel Pad launch ready." }];
+    if (abandonNote) data.log.unshift({ t: 0, text: abandonNote });
+    setPendingContract(null);
+    setNotice("");
     data.view = "flight";
     install(data);
     save();
+    return "";
   }
 
   function visitSite() {
@@ -666,6 +700,7 @@ export function useMission() {
 
   function restore(data: Snapshot) {
     data.revision = mission.current.revision;
+    data.program = applyOfflineProgress(data.program, Date.now()).state;
     install(data);
     save();
     setNotice("Flight restored from backup.");
@@ -678,7 +713,8 @@ export function useMission() {
       acc = 0,
       paintAt = 0,
       saveAt = 0,
-      releaseLock = () => {};
+      releaseLock = () => {},
+      suspended = false;
 
     async function start() {
       try {
@@ -706,9 +742,11 @@ export function useMission() {
       }
       ready.current = true;
       load(true);
+      last = 0;
       if (getCloudSession()) {
         void syncCloudNow();
-      }
+      } else if (!document.hidden) save();
+      if (document.hidden) suspended = true;
       id = requestAnimationFrame(frame);
     }
 
@@ -744,7 +782,13 @@ export function useMission() {
       last = now;
       const s = vessel.current;
       const program = mission.current.program;
-      if (!document.hidden && !paused.current && s.status === "flying") {
+      const baseOpen = mission.current.view === "site" || mission.current.view === "lunar";
+      if (!ready.current || document.hidden || suspended) {
+        last = 0;
+        id = requestAnimationFrame(frame);
+        return;
+      }
+      if (!paused.current && s.status === "flying") {
         const prevFuel = s.fuel[s.stage],
           wasOrbit = s.orbitEarned,
           wasAlt = s.maxAlt;
@@ -849,7 +893,7 @@ export function useMission() {
         if (event) refresh();
       } else {
         acc = 0;
-        if (!document.hidden && !paused.current && s.status !== "flying") {
+        if (baseOpen || (!paused.current && s.status !== "flying")) {
           tickEconomy(program, dt);
           const doneUpgrades = completeFinishedUpgrades(program, Date.now());
           dirty.current = true;
@@ -872,8 +916,7 @@ export function useMission() {
         refresh();
         paintAt = now;
       }
-      if (paused.current && mission.current.view === "site" && !document.hidden && now - paintAt >= 1000) {
-        if (completeFinishedUpgrades(program, Date.now()) > 0) save();
+      if (paused.current && baseOpen && now - paintAt >= 1000) {
         refresh();
         paintAt = now;
       }
@@ -884,16 +927,14 @@ export function useMission() {
       if (!ready.current) return;
       const res = applyOfflineProgress(mission.current.program, Date.now());
       mission.current.program = res.state;
-      if (res.creditsAdded > 0 || res.propellantAdded > 0) {
-        save();
-        refresh();
-      }
+      save();
+      refresh();
     }
     function suspend() {
       last = 0;
       acc = 0;
-      if (ready.current) {
-        mission.current.program.lastRealTimestampMs = Date.now();
+      if (ready.current && !suspended) {
+        suspended = true;
         save();
         if (getCloudSession()) {
           lastCloudPushAt.current = Date.now();
@@ -903,15 +944,15 @@ export function useMission() {
     }
     function visibility() {
       if (document.hidden) suspend();
-      else {
+      else if (suspended) {
+        suspended = false;
         last = 0;
         catchUpBackground();
       }
     }
     document.addEventListener("visibilitychange", visibility);
-    window.addEventListener("focus", catchUpBackground);
-    window.addEventListener("blur", suspend);
     window.addEventListener("pagehide", suspend);
+    window.addEventListener("pageshow", visibility);
     return () => {
       alive = false;
       cancelAnimationFrame(id);
@@ -919,9 +960,8 @@ export function useMission() {
       ready.current = false;
       releaseLock();
       document.removeEventListener("visibilitychange", visibility);
-      window.removeEventListener("focus", catchUpBackground);
-      window.removeEventListener("blur", suspend);
       window.removeEventListener("pagehide", suspend);
+      window.removeEventListener("pageshow", visibility);
     };
   }, []);
 
@@ -968,6 +1008,8 @@ export function useMission() {
     openLunar,
     collectLunarFacility,
     upgradeLunarFacility,
+    editLunarFacility,
+    resumeMoonFlight,
     launchFromMoon,
     visitSite, finishCompletion,
     togglePause,

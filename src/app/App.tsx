@@ -1,3 +1,4 @@
+import { ownedBases, type BaseDestination } from "./BaseNavigator";
 import { flightPrompt } from "./miloFlight";
 import { MiloGuide } from "./MiloGuide";
 import { MissionComplete } from "./MissionComplete";
@@ -507,19 +508,26 @@ export default function App() {
   const extraMetrics = landing ? [apoapsis, periapsis, velocity, fuel] : active
     ? [apoapsis, periapsis] : pad ? [pitchMetric, fuel] : [altitude, velocity];
 
+  const bases = ownedBases(m.mission.program);
+  function visitBase(base: BaseDestination) {
+    if (base.view === "lunar") m.openLunar();
+    if (base.view === "site") m.visitSite();
+  }
+
   if (m.mission.view === "site")
     return (
       <LaunchSite
         mission={m}
         onFlight={() => toggleView(false)}
         onWorkshop={m.openWorkshop}
-        onLunar={m.openLunar}
+        bases={bases}
+        onBase={visitBase}
       />
     );
   if (m.mission.view === "workshop")
     return <Workshop mission={m} onSite={m.visitSite} />;
   if (m.mission.view === "lunar")
-    return <LunarSite mission={m} onEarth={m.visitSite} />;
+    return <LunarSite mission={m} bases={bases} onBase={visitBase} />;
 
   return (
     <>
@@ -851,6 +859,8 @@ export default function App() {
         </div>
 
         {!isRealContract && flightNotice}
+        {!s.completion && s.status === "landed" && s.body === "moon" && m.mission.program.lunar.unlocked &&
+          <button className="visit-moon-landing" onClick={m.openLunar}>Moon outpost · Visit base</button>}
       </main>
 
       {s.completion && <MissionComplete flight={s} choose={base => { D(""); m.finishCompletion(base); }} />}

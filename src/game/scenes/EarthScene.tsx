@@ -13,7 +13,8 @@ import {
   type Kind,
 } from "../../program/program";
 
-export type Tile = { x: number; y: number };
+import { isometricViewport, project, type Tile } from "./isometricViewport";
+export type { Tile } from "./isometricViewport";
 
 export interface CollectBurst {
   x: number;
@@ -38,11 +39,6 @@ const frames: Record<Kind, number> = {
 const LAMP_FRAME = 44;
 const LOCKED_PAD_FRAME = 45;
 
-const project = (x: number, y: number) => ({
-  x: (x - y) * 32,
-  y: (x + y) * 16,
-});
-
 function terrainSignature(p: Program) {
   return (p.reclaimedTiles ?? []).join("|") + ";" + (p.clearedTiles ?? []).join("|");
 }
@@ -66,116 +62,23 @@ export function EarthScene(props: Props) {
 
   useEffect(() => {
     const el = host.current!;
-    let scale = 1,
-      panX = 0,
-      panY = 0,
-      moved = false,
-      startX = 0,
-      startY = 0,
-      span = 0,
-      zoomState = props.zoom ?? 0,
-      home = props.recenter ?? 0;
-    const points = new Map<number, { x: number; y: number }>();
-
+    let zoomState = props.zoom ?? 0, home = props.recenter ?? 0;
     const badgeHits: Array<{ tile: Tile; x: number; y: number }> = [];
-
-    let width = el.clientWidth, height = el.clientHeight;
-    function size() {
-      return Math.min(width / 455, height / 340, 2.35) * scale;
-    }
-    function origin() {
-      return {
-        x: width / 2 + panX,
-        y: height * 0.49 + panY - 112 * size(),
-      };
-    }
-    function tileAt(x: number, y: number) {
-      const o = origin(),
-        a = (x - o.x) / size() / 32,
-        b = (y - o.y) / size() / 16;
-      return { x: Math.round((a + b) / 2), y: Math.round((b - a) / 2) };
-    }
-    function shift(dx: number, dy: number) {
-      panX = Phaser.Math.Clamp(panX + dx, -200 * size(), 200 * size());
-      panY = Phaser.Math.Clamp(panY + dy, -135 * size(), 135 * size());
-    }
-    function zoomBy(f: number) {
-      scale = Phaser.Math.Clamp(scale * f, 0.65, 2.5);
-      shift(0, 0);
-    }
-    function down(e: PointerEvent) {
-      el.setPointerCapture(e.pointerId);
-      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (points.size === 1) {
-        moved = false;
-        startX = e.clientX;
-        startY = e.clientY;
-      } else {
-        moved = true;
-        span = 0;
+    const camera = isometricViewport(el, (tile, art) => {
+      if (!state.current.placing) {
+        const hit = badgeHits.find(badge => Math.abs(art.x - badge.x) <= 12 && Math.abs(art.y - badge.y) <= 13);
+        const building = hit?.tile ?? [...state.current.program.buildings]
+          .sort((a, b) => b.x + b.y - a.x - a.y)
+          .find(b => {
+            const pt = project(b.x, b.y);
+            const tall = b.kind === "pad" ? 44
+              : b.kind === "vab" || b.kind === "foundry" || b.kind === "refinery" ? 40 : 26;
+            return Math.abs(art.x - pt.x) < 19 && art.y > pt.y - tall && art.y < pt.y + 8;
+          });
+        if (building) tile = { x: building.x, y: building.y };
       }
-    }
-    function move(e: PointerEvent) {
-      const old = points.get(e.pointerId);
-      if (!old) return;
-      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (points.size === 2) {
-        const [a, b] = [...points.values()],
-          dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (span > 0) zoomBy(dist / span);
-        span = dist;
-        return;
-      }
-      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) moved = true;
-      if (moved) shift(e.clientX - old.x, e.clientY - old.y);
-    }
-    function end(e: PointerEvent) {
-      if (!points.has(e.pointerId)) return;
-      if (e.type === "pointerup" && !moved && points.size === 1) {
-        const rect = el.getBoundingClientRect(),
-          x = e.clientX - rect.left,
-          y = e.clientY - rect.top;
-        const t = tileAt(x, y);
-        // Upper pixels of tall structures and collect bubbles belong to their footprint.
-        if (!state.current.placing) {
-          const o = origin(),
-            z = size();
-          const localX = (x - o.x) / z;
-          const localY = (y - o.y) / z;
-          const hit = badgeHits.find((badge) =>
-            Math.abs(localX - badge.x) <= 12 && Math.abs(localY - badge.y) <= 13
-          );
-          const b = hit?.tile ?? [...state.current.program.buildings]
-            .sort((a, b) => b.x + b.y - a.x - a.y)
-            .find((b) => {
-              const pt = project(b.x, b.y);
-              const tall =
-                b.kind === "pad"
-                  ? 44
-                  : b.kind === "vab" || b.kind === "foundry" || b.kind === "refinery"
-                    ? 40
-                    : 26;
-              return (
-                Math.abs((x - o.x) / z - pt.x) < 19 &&
-                (y - o.y) / z > pt.y - tall &&
-                (y - o.y) / z < pt.y + 8
-              );
-            });
-          if (b) {
-            t.x = b.x;
-            t.y = b.y;
-          }
-        }
-        if (t.x >= 0 && t.y >= 0 && t.x < SIZE && t.y < SIZE)
-          state.current.onTile(t);
-      }
-      points.delete(e.pointerId);
-      span = 0;
-    }
-    function wheel(e: WheelEvent) {
-      e.preventDefault();
-      zoomBy(Math.exp(-e.deltaY * 0.0015));
-    }
+      if (tile.x >= 0 && tile.y >= 0 && tile.x < SIZE && tile.y < SIZE) state.current.onTile(tile);
+    }, (width, height) => game.scale.resize(width, height));
 
     class Site extends Phaser.Scene {
       board!: Phaser.GameObjects.Container;
@@ -339,19 +242,17 @@ export function EarthScene(props: Props) {
         const nextZoom = p.zoom ?? 0;
         const nextHome = p.recenter ?? 0;
         if (zoomState !== nextZoom) {
-          zoomBy(1.25 ** (nextZoom - zoomState));
+          camera.zoomBy(1.25 ** (nextZoom - zoomState));
           zoomState = nextZoom;
         }
         if (home !== nextHome) {
-          scale = 1;
-          panX = 0;
-          panY = 0;
+          camera.reset();
           home = nextHome;
         }
-        const o = origin();
+        const o = camera.origin();
         this.board
           .setPosition(Math.round(o.x), Math.round(o.y))
-          .setScale(size());
+          .setScale(camera.size());
 
         const tSig = terrainSignature(p.program);
         if (tSig !== this.terrainSig) {
@@ -658,28 +559,9 @@ export function EarthScene(props: Props) {
       fps: { target: 60 },
     });
 
-    const obs = new ResizeObserver(() =>
-      {
-        width = el.clientWidth;
-        height = el.clientHeight;
-        game.scale.resize(width, height);
-      }
-    );
-    obs.observe(el);
-    el.addEventListener("pointerdown", down);
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
-    el.addEventListener("wheel", wheel, { passive: false });
-
     return () => {
-      obs.disconnect();
+      camera.destroy();
       game.destroy(true);
-      el.removeEventListener("pointerdown", down);
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", end);
-      el.removeEventListener("pointercancel", end);
-      el.removeEventListener("wheel", wheel);
     };
   }, []);
 

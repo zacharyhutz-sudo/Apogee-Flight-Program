@@ -98,9 +98,69 @@ export const LUNAR_FACILITIES: Record<LunarKind, LunarFacilityDef> = {
 
 export const LUNAR_KINDS = Object.keys(LUNAR_FACILITIES) as LunarKind[];
 
+export type LunarTile = { x: number; y: number };
+
 export interface LunarBuilding {
   kind: LunarKind;
   level: number;
+  tile?: LunarTile;
+  standby?: boolean;
+}
+
+export const LUNAR_SIZE = 8;
+export const LUNAR_PLOTS: Record<LunarKind, LunarTile> = {
+  hub: { x: 3, y: 3 },
+  solar: { x: 3, y: 1 },
+  extractor: { x: 1, y: 3 },
+  isru: { x: 1, y: 5 },
+  refuel: { x: 5, y: 4 },
+  science: { x: 5, y: 2 },
+};
+
+export function lunarTerrain({ x, y }: LunarTile) {
+  if (x === 0 && y === 1 || x === 6 && y === 6 || x === 7 && y === 2) return "crater";
+  if (x === 1 && y >= 2 && y <= 3) return "ice";
+  if (y === 4 || x === 3 && y > 1 && y < 5) return "track";
+  return "regolith";
+}
+
+export function sameLunarTile(a?: LunarTile, b?: LunarTile) {
+  return Boolean(a && b && a.x === b.x && a.y === b.y);
+}
+
+function buildable(tile?: LunarTile): tile is LunarTile {
+  return Boolean(tile && [tile.x, tile.y].every(n => Number.isInteger(n) && n >= 0 && n < LUNAR_SIZE)
+    && lunarTerrain(tile) !== "crater");
+}
+
+export function lunarPlacement(c: LunarColony, kind: LunarKind, tile: LunarTile) {
+  if (!buildable(tile)) return "Choose a clear tile.";
+  if (c.buildings.some(b => b.kind !== kind && sameLunarTile(b.tile, tile))) return "Tile occupied.";
+  return "";
+}
+
+export function freeLunarPlot(c: LunarColony, kind: LunarKind): LunarTile | undefined {
+  const plot = LUNAR_PLOTS[kind];
+  if (!lunarPlacement(c, kind, plot)) return plot;
+  for (let y = 0; y < LUNAR_SIZE; y++)
+    for (let x = 0; x < LUNAR_SIZE; x++)
+      if (!lunarPlacement(c, kind, { x, y })) return { x, y };
+}
+
+export function normalizeLunarPlots(c: LunarColony) {
+  const occupied: LunarTile[] = [];
+  for (const b of c.buildings) {
+    if (buildable(b.tile) && !occupied.some(tile => sameLunarTile(tile, b.tile))) occupied.push(b.tile);
+    else delete b.tile;
+    b.standby = lunarCanStandby(b.kind) && b.standby === true;
+  }
+  for (const b of c.buildings) {
+    if (!b.tile) b.tile = freeLunarPlot(c, b.kind);
+  }
+}
+
+export function lunarCanStandby(kind: LunarKind) {
+  return kind === "refuel" || kind === "science" || kind === "isru";
 }
 
 export interface LunarColony {
@@ -147,6 +207,7 @@ export function unlockLunarColony(c: LunarColony) {
       { kind: "solar", level: 1 },
     ];
   }
+  normalizeLunarPlots(c);
 }
 
 export function lunarLevel(c: LunarColony, k: LunarKind): number {
@@ -157,6 +218,7 @@ export function lunarPowerBalance(c: LunarColony) {
   let produced = 0;
   let consumed = 0;
   for (const b of c.buildings) {
+    if (b.standby) continue;
     const lv = clamp(b.level, 1, 4);
     const d = LUNAR_FACILITIES[b.kind].powerDelta[lv - 1];
     if (d >= 0) produced += d;
@@ -178,26 +240,69 @@ export function lunarCaps(c: LunarColony) {
   };
 }
 
-/** Advances the separate Lunar Colony economy on the unified simulation clock. Returns warpAlert if upkeep fails. */
+export function lunarStandbyIssue(c: LunarColony, kind: LunarKind, standby: boolean) {
+  const b = c.buildings.find(building => building.kind === kind);
+  if (!c.unlocked || !b || !lunarCanStandby(kind)) return "Facility cannot enter standby.";
+  if (!standby && b.standby && lunarPowerBalance(c).net + LUNAR_FACILITIES[kind].powerDelta[b.level - 1] < 0)
+    return "More power needed to bring this facility online.";
+  return "";
+}
+
+export function setLunarStandby(c: LunarColony, kind: LunarKind, standby: boolean) {
+  const issue = lunarStandbyIssue(c, kind, standby);
+  if (issue) return issue;
+  c.buildings.find(b => b.kind === kind)!.standby = standby;
+  return "";
+}
+
+/** Pause the largest optional draw first, so each recommended action makes progress. */
+export function lunarRecoveryLoad(c: LunarColony) {
+  if (lunarPowerBalance(c).net >= 0) return undefined;
+  return c.buildings.filter(b => !b.standby && lunarCanStandby(b.kind))
+    .sort((a, b) => lunarDraw(b) - lunarDraw(a))[0];
+}
+
+export function lunarDraw(b: LunarBuilding) {
+  return LUNAR_FACILITIES[b.kind].powerDelta[b.level - 1];
+}
+
+export function lunarNeedsSurvey(c: LunarColony) {
+  if (!c.unlocked) return false;
+  if (!lunarLevel(c, "extractor")) {
+    const cost = LUNAR_FACILITIES.extractor.costs[0];
+    return c.exoticOre < cost.ore || c.waterIce < cost.ice;
+  }
+  return lunarPowerBalance(c).net < 0 && !lunarRecoveryLoad(c);
+}
+
+export function lunarLaunchIssue(c: LunarColony) {
+  const pad = c.buildings.find(b => b.kind === "refuel");
+  if (!c.unlocked || !pad) return "Build the Moon Pad to launch.";
+  if (pad.standby) return "Power on the Moon Pad to launch.";
+  if (lunarPowerBalance(c).net < 0) return "Restore grid power to launch.";
+  return "";
+}
+
 export function tickLunarColony(c: LunarColony, dtSec: number): string {
   if (!c.unlocked || !Number.isFinite(dtSec) || dtSec <= 0) return "";
-  const pwr = lunarPowerBalance(c);
-  if (pwr.net < 0) {
-    c.powerAlert = "Lunar outpost power deficit! Build or upgrade Lunar Solar Array.";
-    return c.powerAlert;
-  }
-  c.powerAlert = "";
+  const deficit = lunarPowerBalance(c).net < 0;
+  c.powerAlert = deficit ? "Lunar outpost power deficit." : "";
   const caps = lunarCaps(c);
-  const extLv = clamp(lunarLevel(c, "extractor"), 0, 4);
-  const isruLv = clamp(lunarLevel(c, "isru"), 0, 4);
-  const sciLv = clamp(lunarLevel(c, "science"), 0, 4);
+  if (lunarNeedsSurvey(c)) {
+    c.hoppers.ore = Math.min(caps.hopperOre, c.hoppers.ore + 15 * dtSec / 3600);
+    c.hoppers.ice = Math.min(caps.hopperIce, c.hoppers.ice + 20 * dtSec / 3600);
+  }
+  if (deficit) return c.powerAlert;
+  const extLv = lunarLevel(c, "extractor");
+  const isruLv = c.buildings.find(b => b.kind === "isru")?.standby ? 0 : lunarLevel(c, "isru");
+  const sciLv = c.buildings.find(b => b.kind === "science")?.standby ? 0 : lunarLevel(c, "science");
 
   if (extLv > 0) {
     c.hoppers.ore = clamp(c.hoppers.ore + (ORE_RATE[extLv] / 3600) * dtSec, 0, caps.hopperOre);
     c.hoppers.ice = clamp(c.hoppers.ice + (ICE_RATE[extLv] / 3600) * dtSec, 0, caps.hopperIce);
   }
   if (isruLv > 0 && c.waterIce > 0) {
-    const prod = (ISRU_RATE[isruLv] / 3600) * dtSec;
+    const prod = Math.max(0, Math.min(caps.hopperProp - c.hoppers.propellant, ISRU_RATE[isruLv] * dtSec / 3600));
     const iceNeeded = prod * 0.35;
     const scale = Math.min(1, c.waterIce / Math.max(1e-6, iceNeeded));
     c.waterIce = Math.max(0, c.waterIce - iceNeeded * scale);
@@ -217,24 +322,52 @@ export function tickLunarColony(c: LunarColony, dtSec: number): string {
   return "";
 }
 
-export function buildOrUpgradeLunar(c: LunarColony, kind: LunarKind): string {
-  if (!c.unlocked) return "Land on the Moon first to establish the Lunar Outpost.";
-  const existing = c.buildings.find((b) => b.kind === kind);
-  const curLv = existing?.level ?? 0;
-  if (curLv >= 4) return "Maximum level reached.";
-  const hubLv = lunarLevel(c, "hub");
-  if (kind !== "hub" && curLv + 1 > hubLv) {
-    return `Requires Colony Hub Lv ${curLv + 1}.`;
+export function lunarUpgradePreview(c: LunarColony, kind: LunarKind) {
+  const existing = c.buildings.find(b => b.kind === kind);
+  const level = existing?.level ?? 0;
+  const def = LUNAR_FACILITIES[kind];
+  const cost = def.costs[level];
+  const grid = lunarPowerBalance(c).net;
+  const projected = cost
+    ? grid + (existing?.standby ? 0 : def.powerDelta[level] - (existing ? lunarDraw(existing) : 0))
+    : grid;
+  const standby = !existing && lunarCanStandby(kind) && projected < 0;
+  const issues: string[] = [];
+  if (!c.unlocked) issues.push("Land on the Moon to establish the outpost");
+  if (!cost) issues.push("Maximum level reached");
+  else {
+    if (kind !== "hub" && level + 1 > lunarLevel(c, "hub")) issues.push(`Requires Hub Lv ${level + 1}`);
+    if (c.exoticOre < cost.ore) issues.push(`${Math.ceil(cost.ore - c.exoticOre)} more ore`);
+    if (c.waterIce < cost.ice) issues.push(`${Math.ceil(cost.ice - c.waterIce)} more ice`);
+    const enablesRecovery = (kind === "extractor" && !existing) || (kind === "hub" && lunarNeedsSurvey(c));
+    if (projected < 0 && projected < grid && !standby && !enablesRecovery) {
+      const optional = c.buildings.some(b => !b.standby && lunarCanStandby(b.kind));
+      issues.push(optional ? "Put optional facilities on standby or add power" : "Upgrade the Solar Array or add power");
+    }
   }
-  const cost = LUNAR_FACILITIES[kind].costs[curLv];
-  if (c.exoticOre < cost.ore || c.waterIce < cost.ice) {
-    return `Need ${cost.ore} Ore${cost.ice ? ` + ${cost.ice} Ice` : ""}.`;
-  }
-  c.exoticOre = Math.max(0, c.exoticOre - cost.ore);
-  c.waterIce = Math.max(0, c.waterIce - cost.ice);
+  return { cost, level, grid, projected: standby ? grid : projected, standby, issues };
+}
+
+export function buildOrUpgradeLunar(c: LunarColony, kind: LunarKind, tile?: LunarTile, expectedLevel?: number): string {
+  const { cost, issues, level, standby } = lunarUpgradePreview(c, kind);
+  if (expectedLevel !== undefined && level !== expectedLevel) return "This facility has already changed.";
+  if (issues.length || !cost) return issues.join(" · ");
+  const existing = c.buildings.find(b => b.kind === kind);
+  const plot = tile ?? freeLunarPlot(c, kind);
+  if (!existing && (!plot || lunarPlacement(c, kind, plot))) return "Choose a clear, empty tile.";
+  c.exoticOre -= cost.ore;
+  c.waterIce -= cost.ice;
   if (existing) existing.level++;
-  else c.buildings.push({ kind, level: 1 });
+  else c.buildings.push({ kind, level: 1, tile: { ...plot! }, standby });
   return "";
+}
+
+export function moveLunar(c: LunarColony, kind: LunarKind, tile: LunarTile, from: LunarTile) {
+  const b = c.buildings.find(building => building.kind === kind);
+  if (!c.unlocked || !b || !sameLunarTile(b.tile, from)) return "This facility has already moved.";
+  const issue = lunarPlacement(c, kind, tile);
+  if (!issue) b.tile = { ...tile };
+  return issue;
 }
 
 export function collectLunar(
@@ -243,8 +376,8 @@ export function collectLunar(
 ): { text: string; researchGained: number } {
   const caps = lunarCaps(c);
   if (kind === "extractor") {
-    const oreTake = Math.min(Math.floor(c.hoppers.ore), Math.floor(caps.ore - c.exoticOre));
-    const iceTake = Math.min(Math.floor(c.hoppers.ice), Math.floor(caps.ice - c.waterIce));
+    const oreTake = Math.min(Math.floor(c.hoppers.ore), Math.max(0, Math.floor(caps.ore - c.exoticOre)));
+    const iceTake = Math.min(Math.floor(c.hoppers.ice), Math.max(0, Math.floor(caps.ice - c.waterIce)));
     if (oreTake < 1 && iceTake < 1) return { text: "", researchGained: 0 };
     c.exoticOre += oreTake;
     c.waterIce += iceTake;

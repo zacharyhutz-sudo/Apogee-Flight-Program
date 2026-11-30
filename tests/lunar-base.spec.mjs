@@ -1,0 +1,156 @@
+import { expect, test } from "@playwright/test";
+import { fresh } from "../src/persistence/save.ts";
+import { unlockLunarColony } from "../src/program/lunar.ts";
+
+async function seed(page, configure) {
+  const save = fresh();
+  save.tutorial.status = "off";
+  configure(save);
+  await page.addInitScript(data => {
+    const key = "apogee-v1:" + new URL(".", location.href).pathname;
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data));
+  }, save);
+  await page.goto("./");
+}
+
+function liveSave(page) {
+  return page.evaluate(() => JSON.parse(localStorage.getItem("apogee-v1:" + new URL(".", location.href).pathname)));
+}
+
+test("lunar mining recovers, survives a base visit, and keeps running with a paused flight", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.clock.install();
+  await seed(page, save => {
+    const c = save.program.lunar;
+    unlockLunarColony(c);
+    c.buildings = [
+      { kind: "hub", level: 1 }, { kind: "solar", level: 1 },
+      { kind: "extractor", level: 1 }, { kind: "refuel", level: 1 },
+    ];
+    Object.assign(c, { exoticOre: 109, waterIce: 233 });
+    save.flight.status = "flying";
+  });
+  const button = (name, root = page) => root.getByRole("button", { name, exact: true });
+  await button("Switch base · Earth").click();
+  const bases = page.getByRole("dialog", { name: "Bases" });
+  await expect(bases.getByText("Power deficit")).toBeVisible();
+  await bases.getByRole("button", { name: /Moon/ }).click();
+  await expect(page.getByRole("img", { name: "Isometric Moon base" })).toBeVisible();
+  await expect(button("Power balance -1")).toBeVisible();
+  await button("Build").click();
+  await page.getByRole("button", { name: /Lunar Solar Array/ }).click();
+  await expect(page.getByText("Requires Hub Lv 2 · 11 more ore")).toBeVisible();
+  await button("Close lunar facility").click();
+  await button("Pause pad · +8 power").click();
+  await expect(button("Power balance +7")).toBeVisible();
+
+  const flightTime = (await liveSave(page)).flight.t;
+  await expect.poll(async () => {
+    await page.clock.runFor(1600);
+    return (await liveSave(page)).program.lunar.hoppers.ore;
+  }, { timeout: 8000 }).toBeGreaterThan(0.03);
+  const afterProduction = await liveSave(page);
+  expect(afterProduction.flight.t).toBe(flightTime);
+  await button("Switch base · Moon").click();
+  await bases.getByRole("button", { name: /^Earth/ }).click();
+  await expect(page.getByRole("main", { name: "Earth launch site" })).toBeVisible();
+  await expect(button("More")).toBeVisible();
+  await expect(button("Store")).toHaveCount(0);
+  await button("Switch base · Earth").click();
+  await bases.getByRole("button", { name: /^Moon/ }).click();
+  await page.reload();
+  await expect(button("Power balance +7")).toBeVisible();
+
+  async function offlineMinutes(minutes) {
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.setSystemTime(now + minutes * 60_000);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+  await offlineMinutes(71);
+  const collect = page.locator('[data-collect-kind="extractor"]');
+  await expect(collect).toBeVisible();
+  const position = await collect.boundingBox();
+  await page.mouse.click(position.x + position.width / 2, position.y + position.height / 2);
+  expect((await liveSave(page)).program.lunar.exoticOre).toBe(180);
+  await button("Build").click();
+  await page.getByRole("button", { name: /Colony Hub/ }).click();
+  await button("Upgrade").click();
+  await expect(button("Power balance +1")).toBeVisible();
+  await button("Close lunar facility").click();
+  await offlineMinutes(120);
+  await button("Build").click();
+  await page.getByRole("button", { name: /Regolith & Ice Extractor/ }).click();
+  await page.getByRole("button", { name: /^Collect 120 Ore/ }).click();
+  await button("Build").click();
+  await page.getByRole("button", { name: /Lunar Solar Array/ }).click();
+  await button("Upgrade").click();
+  await expect(button("Power balance +41")).toBeVisible();
+  await button("Moon Pad").click();
+  await button("Power on").click();
+  await expect(button("Power balance +33")).toBeVisible();
+  await button("Close lunar facility").click();
+
+  await button("Launch").click();
+  await expect(page.getByRole("dialog", { name: "Replace flight?" })).toBeVisible();
+  await button("Cancel").click();
+  expect((await liveSave(page)).flight.t).toBe(flightTime);
+  expect((await liveSave(page)).flight.status).toBe("flying");
+  await button("Launch").click();
+  await button("Launch from Moon").click();
+  const launched = await liveSave(page);
+  expect(launched.view).toBe("flight");
+  expect(launched.flight.body).toBe("moon");
+  expect(launched.flight.launchOrigin).toBe("moon");
+  expect(errors).toEqual([]);
+});
+
+test("Moon facility placement, cancellation and moving preserve the local wallet", async ({ page }) => {
+  await seed(page, save => {
+    unlockLunarColony(save.program.lunar);
+    save.view = "lunar";
+  });
+  const button = name => page.getByRole("button", { name, exact: true });
+  await button("Build").click();
+  await page.getByRole("button", { name: /Regolith & Ice Extractor/ }).click();
+  await button("Place facility").click();
+  await button("Cancel").click();
+  expect((await liveSave(page)).program.lunar.exoticOre).toBe(80);
+  await button("Build").click();
+  await page.getByRole("button", { name: /Regolith & Ice Extractor/ }).click();
+  await button("Place facility").click();
+  await button("Confirm placement").click();
+  expect((await liveSave(page)).program.lunar.exoticOre).toBe(30);
+  await button("Move facility").click();
+  await page.getByRole("region", { name: "Choose lunar tile" }).press("ArrowRight");
+  await button("Confirm placement").click();
+  const save = (await liveSave(page)).program.lunar;
+  expect(save.buildings.find(b => b.kind === "extractor").tile).toEqual({ x: 2, y: 3 });
+  expect(save.exoticOre).toBe(30);
+  await page.reload();
+  await expect(page.getByRole("img", { name: "Isometric Moon base" })).toBeVisible();
+});
+
+test("the first lunar touchdown offers a direct visit to the starter outpost", async ({ page }) => {
+  const { MOON_R } = await import("../src/sim/flight.ts");
+  await seed(page, save => {
+    save.view = "flight";
+    Object.assign(save.flight, {
+      status: "flying", body: "moon", moonVisited: true,
+      x: MOON_R + 1, vx: -1, throttle: 0, legsDeployed: true,
+    });
+  });
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await page.getByRole("button", { name: "Moon outpost · Visit base" }).click();
+  const save = await liveSave(page);
+  expect(save.program.lunar.unlocked).toBe(true);
+  expect(save.program.lunar.buildings.map(b => b.kind)).toEqual(["hub", "solar"]);
+  await expect(page.getByRole("button", { name: "Switch base · Moon" })).toBeVisible();
+});

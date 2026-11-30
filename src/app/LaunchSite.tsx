@@ -1,3 +1,5 @@
+import { BaseNavigator, type BaseDestination } from "./BaseNavigator";
+import { hasResumableFlight } from "./useMission";
 import { useState, useEffect } from "react";
 import {
   ArrowRight,
@@ -15,7 +17,7 @@ import {
   Store,
   Landmark,
   Lock,
-  Moon,
+  Ellipsis,
   Move,
   Radar,
   RefreshCw,
@@ -132,12 +134,14 @@ export function LaunchSite({
   mission: m,
   onFlight,
   onWorkshop,
-  onLunar,
+  bases,
+  onBase,
 }: {
   mission: ReturnType<typeof useMission>;
   onFlight: () => void;
   onWorkshop: (contract?: PendingContract) => void;
-  onLunar: () => void;
+  bases: BaseDestination[];
+  onBase: (base: BaseDestination) => void;
 }) {
   const p = m.mission.program,
     flight = m.mission.flight;
@@ -149,7 +153,7 @@ export function LaunchSite({
   const credPct = Math.min(100, (100 * p.credits) / caps.credits);
 
   const [panel, P] = useState<
-    "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | null
+    "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | null
   >(null);
   const [selected, S] = useState<Tile | null>(null);
   const [inspectLocked, setInspectLocked] = useState<Kind | null>(null);
@@ -338,9 +342,8 @@ export function LaunchSite({
   const tutorial = m.mission.tutorial;
   const touring = m.loaded && tutorial.status === "active";
   const needsFlight = touring && !p.milestones.firstSounding;
-  const hasActiveFlight =
-    flight.status === "flying" ||
-    (flight.status === "pad" && p.sortie !== "practice");
+  const hasActiveFlight = hasResumableFlight(m.mission);
+  const hasStrandedCrew = ensureCrew(p).pilots.some(pilot => pilot.status === "stranded");
   const resumeFlight = needsFlight && p.sortie === "sounding" &&
     (flight.status === "pad" || flight.status === "flying");
   const buildingLesson = touring && p.milestones.firstSounding;
@@ -495,6 +498,7 @@ export function LaunchSite({
           </div>
         </header>
 
+        {m.loaded && !panel && <BaseNavigator bases={bases} current="sol/earth" visit={onBase} />}
         <button
           className={"site-cloud-btn" + (m.cloudEmail ? " synced" : "")}
           aria-label="Cloud save"
@@ -682,12 +686,6 @@ export function LaunchSite({
         )}
 
         <div className="site-dock">
-          {p.lunar.unlocked && (
-            <button aria-label="Lunar Outpost" onClick={onLunar}>
-              <Moon />
-              Moon
-            </button>
-          )}
           <button className="secondary" data-milo-focus={!panel && buildingLesson && !hasTwoFoundries && !placing && !shortage} disabled={buttonsDisabled} onClick={() => showPanel("build")}>
             <Building2 />
             Build
@@ -721,14 +719,10 @@ export function LaunchSite({
               Resume
             </button>
           )}
-          <button disabled={buttonsDisabled} onClick={() => showPanel("crew")}>
-            <Users />
-            Crew
-            {ensureCrew(p).pilots.some((x) => x.status === "stranded") && (
-              <span className="crew-alert-dot" aria-label="Stranded pilot" />
-            )}
+          <button disabled={buttonsDisabled} onClick={() => P("more")}>
+            <Ellipsis />More
+            {hasStrandedCrew && <span className="crew-alert-dot" aria-label="Stranded pilot" />}
           </button>
-          <button disabled={buttonsDisabled} onClick={() => showPanel("store")}><Store />Store</button>
         </div>
       </div>
 
@@ -747,7 +741,7 @@ export function LaunchSite({
         <Dialog
           tone={panel === "replace" ? "warning" : undefined}
           title={
-            panel === "store"
+            panel === "more" ? "More" : panel === "store"
               ? "Store"
               : panel === "crew"
                 ? "Crew Quarters"
@@ -1079,6 +1073,12 @@ export function LaunchSite({
           )}
 
           {panel === "crew" && <CrewModal mission={m} />}
+          {panel === "more" && <div className="menu-grid">
+            <button onClick={() => showPanel("crew")}><Users size={18} />Crew
+              {hasStrandedCrew && <span className="crew-alert-dot" aria-label="Stranded pilot" />}
+            </button>
+            <button onClick={() => showPanel("store")}><Store size={18} />Store</button>
+          </div>}
           {panel === "cloud" && <CloudSyncPanel mission={m} />}
           {panel === "sounding-report" && p.soundingReport && (
             <>

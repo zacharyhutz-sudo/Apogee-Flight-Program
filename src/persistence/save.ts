@@ -14,7 +14,7 @@ import {
   type Kind,
   type Program,
 } from "../program/program.ts";
-import { initialLunarColony } from "../program/lunar.ts";
+import { initialLunarColony, LUNAR_FACILITIES, normalizeLunarPlots } from "../program/lunar.ts";
 import { starterBlueprints } from "../program/workshop.ts";
 import {
   R,
@@ -363,6 +363,19 @@ export function validate(raw: unknown): Snapshot {
     if (!record(pObj.contractCooldowns)) pObj.contractCooldowns = {};
   }
   if (!validProgram(program, f)) return invalid();
+  const lunar = program.lunar;
+  if (!record(lunar) || typeof lunar.unlocked !== "boolean" ||
+    ![lunar.exoticOre, lunar.waterIce, lunar.propellant].every(v => num(v, 0, Number.MAX_VALUE)) ||
+    !record(lunar.hoppers) ||
+    ![lunar.hoppers.ore, lunar.hoppers.ice, lunar.hoppers.propellant, lunar.hoppers.research]
+      .every(v => num(v, 0, Number.MAX_VALUE)) ||
+    !Array.isArray(lunar.buildings) ||
+    !lunar.buildings.every(b => record(b) && Object.hasOwn(LUNAR_FACILITIES, b.kind) &&
+      Number.isInteger(b.level) && b.level >= 1 && b.level <= 4) ||
+    new Set(lunar.buildings.map(b => b.kind)).size !== lunar.buildings.length
+  ) return invalid();
+  normalizeLunarPlots(lunar);
+  program.warpAlert = "";
   if (f.launchOrigin !== "moon" && f.launchOrigin !== "earth") delete f.launchOrigin;
   const result = f.completion;
   if (!program.rewarded || !program.paid || !result || typeof result.name !== "string" ||
@@ -374,7 +387,7 @@ export function validate(raw: unknown): Snapshot {
     program,
     flight: f,
     tutorial: readTutorial(raw.tutorial),
-    view: raw.view as Snapshot["view"],
+    view: raw.view === "lunar" && !program.lunar.unlocked ? "site" : raw.view as Snapshot["view"],
     log: structuredClone(raw.log) as Entry[],
     revision: Number(raw.revision),
   };

@@ -13,6 +13,7 @@ test("store exchanges survive a reload and each shard removes ten minutes", asyn
   const button = name => page.getByRole("button", { name, exact: true });
   await page.goto("./");
   await expect(page.getByLabel("Nova Shards: unlimited")).toHaveText("∞Shards");
+  await button("More").click();
   await button("Store").click();
   for (let i = 0; i < 5; i++) await button("Exchange 1 Nova Shard for 1000 credits").click();
   await button("Exchange 1 Nova Shard for 1000 propellant").click();
