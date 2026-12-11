@@ -1557,8 +1557,9 @@ export function Workshop({
             m.updateTutorial({ status: "off", collectionTip: false })
           }
         >
-          Open Preflight to stage the Sponsored rocket, or choose Parts to build
-          your own.
+          {panel === "preflight"
+            ? `Choose Sponsored to use the sponsor’s rocket instead of this design. Fuel costs ${contractVehicle(p, "sounding").propellantCost} propellant.`
+            : "Open Preflight for the sponsored rocket or choose Parts to build your own."}
         </MiloGuide>
       )}
 
@@ -2315,7 +2316,7 @@ export function Workshop({
                   {fixedJob === "sounding" ? (
                     <>
                       <button
-                        className="sim-btn"
+                        className="primary"
                         data-milo-focus={soundingGuide && !vabTour}
                         aria-label="Fly Sponsored Rocket"
                         onClick={() => stageSelectedContract(false)}
@@ -2325,7 +2326,7 @@ export function Workshop({
                         {contractVehicle(p, "sounding").propellantCost} P)
                       </button>
                       <button
-                        className="primary launch-btn"
+                        className="launch-btn"
                         aria-label={`Fly ${contractName} with ${activeBp.name}`}
                         disabled={Boolean(contractCheck?.error)}
                         onClick={() => stageSelectedContract(true)}

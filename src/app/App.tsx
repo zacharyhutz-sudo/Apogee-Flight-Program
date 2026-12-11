@@ -66,6 +66,7 @@ import {
 import { validate } from "../persistence/save";
 import { useMission } from "./useMission";
 import "./interface.css";
+import "./range.css";
 
 const clock = (t: number) =>
   [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60]

@@ -1,10 +1,9 @@
+import { RangeIcon } from "./RangeIcon";
 import { BaseNavigator, type BaseDestination } from "./BaseNavigator";
 import { hasResumableFlight } from "./useMission";
 import { useState, useEffect } from "react";
 import {
   ArrowRight,
-  Building2,
-  Check,
   ClipboardList,
   Cloud,
   Coins,
@@ -17,7 +16,9 @@ import {
   Store,
   Landmark,
   Lock,
-  Ellipsis,
+  LocateFixed,
+  Minus,
+  Plus,
   Move,
   Radar,
   RefreshCw,
@@ -25,7 +26,6 @@ import {
   Sun,
   Users,
   Waves,
-  Wrench,
   X,
 } from "lucide-react";
 import {
@@ -153,8 +153,10 @@ export function LaunchSite({
   const credPct = Math.min(100, (100 * p.credits) / caps.credits);
 
   const [panel, P] = useState<
-    "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | null
+    "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | null
   >(null);
+  const [zoom, setZoom] = useState(0);
+  const [home, setHome] = useState(0);
   const [selected, S] = useState<Tile | null>(null);
   const [inspectLocked, setInspectLocked] = useState<Kind | null>(null);
   const [placing, G] = useState<Kind | null>(null);
@@ -216,8 +218,10 @@ export function LaunchSite({
 
   function triggerCollect(kind: Kind, pos: Tile) {
     const res = m.collectFacility(kind);
-    if (res.collected > 0 && res.resource) {
+    const resource = res.resource;
+    if (res.collected > 0 && resource) {
       setBurst((prev) => ({
+        resource,
         x: pos.x,
         y: pos.y,
         text:
@@ -364,14 +368,14 @@ export function LaunchSite({
       return <MiloGuide title="Milo Voss · Range crew" actions={<>
         <button className="primary" onClick={() => m.updateTutorial({ status: "active", contractsStep: 0, vabStep: 0, apPeSeen: false })}>Let’s fly</button>
         <button onClick={skipTour}>Skip tutorial</button>
-      </>}>See that pad? I’ll walk you through contracts, building rockets in the VAB, and reading flight telemetry for your first launch.</MiloGuide>;
+      </>}>Ready for launch? I’ll help you fly a sponsored rocket to 15 km and build your first expansion.</MiloGuide>;
     if (needsFlight)
       return <MiloGuide dismiss={skipTour}>{resumeFlight
         ? "Your sounding rocket is ready on the flight deck. Tap Resume to launch."
         : "First stop: open Contracts. I’ll show you how missions, payouts, and free simulations work."}</MiloGuide>;
     if (buildingLesson && hasTwoFoundries)
       return <MiloGuide actions={<button className="primary" onClick={finishTour}>Got it</button>}>
-        Two foundries on the range! Tap gold Credit badges and teal Propellant badges above collectors to bank resources. Upgrade Mission Control to unlock Tier 2 contracts, the VAB, Lab, and Rotating Contracts at Lv 3.
+        Two foundries on the range! Tap gold and teal badges to bank resources. Upgrade Mission Control for Tier 2 contracts.
       </MiloGuide>;
     if (buildingLesson)
       return <MiloGuide actions={<button onClick={() => {
@@ -451,6 +455,7 @@ export function LaunchSite({
   return (
     <main className="game site-game" aria-label="Earth launch site">
       <EarthScene
+        zoom={zoom} recenter={home}
         program={p}
         selected={selected}
         placing={placing}
@@ -462,42 +467,45 @@ export function LaunchSite({
       <div className="site-vignette" />
       <div className="site-hud">
         <header className="site-top">
-          <div className="resource-bar" aria-label="Program resources">
-            <div className="res-pill credits" title="Credits">
-              <div className="res-row">
+          <button className="resource-bar" aria-label="Program resources" aria-haspopup="dialog" onClick={() => P("resources")}>
+            <span className="res-pill credits" title="Credits">
+              <span className="res-row">
                 <img width="16" height="16" alt="" src={import.meta.env.BASE_URL + "art/credits.png"} />
                 <strong>{compactNum(p.credits)}</strong>
                 <small>/{compactNum(caps.credits)}</small>
                 <em className="res-rate">+{creditRate}/h</em>
-              </div>
-              <div className="res-track">
+              </span>
+              <span className="res-track">
                 <i style={{ width: credPct + "%" }} />
-              </div>
-            </div>
-            <div className="res-pill propellant" title="Propellant">
-              <div className="res-row">
+              </span>
+            </span>
+            <span className="res-pill propellant" title="Propellant">
+              <span className="res-row">
                 <img width="16" height="16" alt="" src={import.meta.env.BASE_URL + "art/propellant.png"} />
                 <strong>{compactNum(p.propellant)}</strong>
                 <small>/{compactNum(caps.propellant)}</small>
                 <em className="res-rate">+{propRate}/h</em>
-              </div>
-              <div className="res-track">
+              </span>
+              <span className="res-track">
                 <i style={{ width: propPct + "%" }} />
-              </div>
-            </div>
-            <div className="res-pill nova" title="Nova Shards · Unlimited" aria-label="Nova Shards: unlimited">
-              <div className="res-row"><Gem aria-hidden="true" /><strong>∞</strong><small>Shards</small></div>
-            </div>
-            <div className="res-pill research" title={`Research data: ${p.research.toLocaleString("en-US")}`}>
-              <div className="res-row">
-                <FlaskConical />
+              </span>
+            </span>
+            <span className="res-pill nova" title="Nova Shards · Unlimited" aria-label="Nova Shards: unlimited">
+              <span className="res-row"><RangeIcon name="gem" /><strong>∞</strong><small>Shards</small></span>
+            </span>
+            <span className="res-pill research" title={`Research data: ${p.research.toLocaleString("en-US")}`}>
+              <span className="res-row">
+                <RangeIcon name="research" />
                 <strong>{p.research < 10000 ? compactNum(p.research) : researchFormat.format(p.research)}</strong>
                 <small>RD</small>
-              </div>
-            </div>
-          </div>
+              </span>
+            </span>
+          </button>
         </header>
 
+        {bases.length === 1 && <div className="range-id">
+          <span>APOGEE</span> Earth Range
+        </div>}
         {m.loaded && !panel && <BaseNavigator bases={bases} current="sol/earth" visit={onBase} />}
         <button
           className={"site-cloud-btn" + (m.cloudEmail ? " synced" : "")}
@@ -536,10 +544,11 @@ export function LaunchSite({
               </button>
             </header>
 
-            {!panel && siteGuide()}
+            {!panel && (placing || needsFlight) && siteGuide()}
             {placing ? (
               <>
-                <p>{clearing ? (clearShortfall || "Clear this tile to continue.") : issue || buildShortfall || "Tap an open plot to place."}</p>
+                {(clearing || issue || buildShortfall || !buildingLesson) &&
+                  <p>{clearing ? (clearShortfall || "Clear this tile to continue.") : issue || buildShortfall || "Select a plot or confirm the highlighted site."}</p>}
                 <div className="inspect-actions">
                   <button onClick={cancel}>Cancel</button>
                   {clearing ? clearButton : <button
@@ -548,7 +557,6 @@ export function LaunchSite({
                     data-milo-focus={buildingLesson && placing === "foundry" && !movingFrom && !issue && !buildShortfall}
                     onClick={confirmPlacement}
                   >
-                    <Check />
                     Confirm{buildCost ? " · " + price(buildCost) : ""}
                   </button>}
                 </div>
@@ -597,7 +605,7 @@ export function LaunchSite({
                 )}
                 {activeLv < MAX_LEVEL && upgCheck && (
                   <div className="upgrade-delta" aria-label="Upgrade stat increase">
-                    {activeLv === 0 ? "Unlocks: " : `Lv ${activeLv + 1} Gain: `}
+                    {activeLv === 0 ? "Unlocks " : `Level ${activeLv + 1} · `}
                     <strong>{upgradeStatDelta(activeKind, activeLv)}</strong>
                   </div>
                 )}
@@ -685,18 +693,22 @@ export function LaunchSite({
           </section>
         )}
 
-        <div className="site-dock">
-          <button className="secondary" data-milo-focus={!panel && buildingLesson && !hasTwoFoundries && !placing && !shortage} disabled={buttonsDisabled} onClick={() => showPanel("build")}>
-            <Building2 />
+        {hasActiveFlight && !selected && <button className="resume-link secondary"
+          data-milo-focus={!panel && resumeFlight}
+          aria-label="Resume flight" disabled={buttonsDisabled} onClick={onFlight}>
+          <Rocket /> Resume
+        </button>}
+        <nav className="site-dock" aria-label="Range controls">
+          <button data-milo-focus={!panel && buildingLesson && !hasTwoFoundries && !placing && !shortage} disabled={buttonsDisabled} onClick={() => showPanel("build")}>
+            <RangeIcon name="build" />
             Build
           </button>
           <button
-            className="secondary"
             aria-label="Rocket Workshop"
             disabled={buttonsDisabled}
             onClick={() => onWorkshop()}
           >
-            <Wrench />
+            <RangeIcon name="rocket" />
             VAB
           </button>
           <button
@@ -705,25 +717,17 @@ export function LaunchSite({
             data-milo-focus={!panel && needsFlight && !resumeFlight}
             onClick={() => showPanel("board")}
           >
-            <ClipboardList />
+            <RangeIcon name="missions" />
             Contracts
           </button>
-          {hasActiveFlight && (
-            <button
-              data-milo-focus={!panel && resumeFlight}
-              aria-label="Resume flight"
-              disabled={buttonsDisabled}
-              onClick={onFlight}
-            >
-              <Rocket />
-              Resume
-            </button>
-          )}
-          <button disabled={buttonsDisabled} onClick={() => P("more")}>
-            <Ellipsis />More
+          <button disabled={buttonsDisabled} onClick={() => showPanel("crew")}>
+            <RangeIcon name="crew" />Crew
             {hasStrandedCrew && <span className="crew-alert-dot" aria-label="Stranded pilot" />}
           </button>
-        </div>
+          <button disabled={buttonsDisabled} onClick={() => P("more")}>
+            <RangeIcon name="more" />More
+          </button>
+        </nav>
       </div>
 
       {!panel && !selected && <div className="site-milo">{siteGuide()}</div>}
@@ -741,7 +745,7 @@ export function LaunchSite({
         <Dialog
           tone={panel === "replace" ? "warning" : undefined}
           title={
-            panel === "more" ? "More" : panel === "store"
+            panel === "resources" ? "Program resources" : panel === "more" ? "More" : panel === "store"
               ? "Store"
               : panel === "crew"
                 ? "Crew Quarters"
@@ -1073,12 +1077,41 @@ export function LaunchSite({
           )}
 
           {panel === "crew" && <CrewModal mission={m} />}
-          {panel === "more" && <div className="menu-grid">
-            <button onClick={() => showPanel("crew")}><Users size={18} />Crew
-              {hasStrandedCrew && <span className="crew-alert-dot" aria-label="Stranded pilot" />}
-            </button>
-            <button onClick={() => showPanel("store")}><Store size={18} />Store</button>
+          {panel === "resources" && <div className="balance-sheet">
+            {(["credits", "propellant"] as const).map(resource => {
+              const kind = resource === "credits" ? "foundry" : "refinery";
+              const producer = p.buildings.find(b => b.kind === kind);
+              const available = Math.floor(p.collectors[resource]);
+              return <section key={resource}>
+                <h3><img src={import.meta.env.BASE_URL + "art/" + resource + ".png"} alt="" />
+                  {resource === "credits" ? "Credits" : "Propellant"}</h3>
+                <dl>
+                  <dt>In storage</dt><dd>{Math.floor(p[resource]).toLocaleString("en-US")} / {caps[resource].toLocaleString("en-US")}</dd>
+                  <dt>Per hour</dt><dd>+{kind === "foundry" ? creditRate : propRate}</dd>
+                  <dt>Ready to collect</dt><dd>{available} / {hopperCaps[resource]}</dd>
+                </dl>
+                <button className="secondary" disabled={!producer || !available || p[resource] >= caps[resource]}
+                  onClick={() => { if (producer && triggerCollect(kind, producer)) P(null); }}>
+                  {p[resource] >= caps[resource] ? "Storage full" : "Collect " + resource}
+                </button>
+              </section>;
+            })}
+            <p><strong>{p.research.toLocaleString("en-US")} research data</strong> · Earned from contracts and spent on upgrades.</p>
+            <button onClick={() => showPanel("store")}><Gem /> Nova Shards · Testing store</button>
           </div>}
+          {panel === "more" && <>
+            <div className="menu-grid">
+              <button onClick={() => showPanel("cloud")}><Cloud />Cloud save</button>
+              <button onClick={() => showPanel("store")}><Store />Store</button>
+              <button onClick={() => P("resources")}><Database />Resources</button>
+              <button onClick={() => showPanel("crew")}><Users />Crew</button>
+            </div>
+            <div className="range-camera">
+              <button aria-label="Zoom out" onClick={() => {setZoom(z => z-1); P(null);}}><Minus /></button>
+              <button onClick={() => {setHome(h => h+1); P(null);}}><LocateFixed />Recenter</button>
+              <button aria-label="Zoom in" onClick={() => {setZoom(z => z+1); P(null);}}><Plus /></button>
+            </div>
+          </>}
           {panel === "cloud" && <CloudSyncPanel mission={m} />}
           {panel === "sounding-report" && p.soundingReport && (
             <>

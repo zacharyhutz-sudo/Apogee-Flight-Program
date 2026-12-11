@@ -58,7 +58,9 @@ test("Milo guides a new program through a paid flight, reload and a single found
   await button(page, "Build").click();
   await button(page, "Build 2nd Solar Foundry").click();
   await expect(guide(page)).toContainText("open plot");
-  await page.getByRole("button", {name:/^Confirm/}).click();
+  const confirm = page.getByRole("button", {name:/^Confirm/});
+  await expect(confirm).toBeInViewport({ratio:.99});
+  await confirm.click();
   await expect(guide(page)).toContainText("Two foundries");
   await button(page, "Got it").click();
   const data = await saved(page);
@@ -70,7 +72,7 @@ test("Milo guides a new program through a paid flight, reload and a single found
   await expect(guide(page)).toContainText("Credits ready");
   const island = page.locator(".earth-canvas canvas");
   const box = await island.boundingBox();
-  const scale = Math.min(box.width / 455, box.height / 340, 2.35);
+  const scale = Math.min(box.width / 455 * (box.height > box.width ? 1.22 : 1), box.height / 340, 2.35);
   const foundry = data.program.buildings.find(b => b.kind === "foundry");
   const badge = {
     x: box.width / 2 + (foundry.x - foundry.y) * 32 * scale,

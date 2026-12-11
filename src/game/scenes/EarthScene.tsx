@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { animateRange, focusOffset, type Shore } from "./rangeLife";
 import Phaser from "phaser";
 import {
   FACILITIES,
@@ -22,6 +23,7 @@ export interface CollectBurst {
   text: string;
   color: string;
   seq: number;
+  resource: "credits" | "propellant";
 }
 
 const frames: Record<Kind, number> = {
@@ -63,6 +65,8 @@ export function EarthScene(props: Props) {
   useEffect(() => {
     const el = host.current!;
     let zoomState = props.zoom ?? 0, home = props.recenter ?? 0;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let focusKey = "", offsetX = 0, offsetY = 0, goal = {x:0,y:0};
     const badgeHits: Array<{ tile: Tile; x: number; y: number }> = [];
     const camera = isometricViewport(el, (tile, art) => {
       if (!state.current.placing) {
@@ -78,13 +82,19 @@ export function EarthScene(props: Props) {
         if (building) tile = { x: building.x, y: building.y };
       }
       if (tile.x >= 0 && tile.y >= 0 && tile.x < SIZE && tile.y < SIZE) state.current.onTile(tile);
-    }, (width, height) => game.scale.resize(width, height));
+    }, (width, height) => game.scale.resize(width, height), undefined, 1.22);
 
     class Site extends Phaser.Scene {
       board!: Phaser.GameObjects.Container;
       ground!: Phaser.Textures.CanvasTexture;
       badges: Phaser.GameObjects.Image[] = [];
       terrainSig = "";
+      shore: Shore[] = [];
+      life!: Phaser.GameObjects.Graphics;
+      tick = -1;
+      elapsed = 0;
+      label!: Phaser.GameObjects.Text;
+      lastLabel = "";
       marker!: Phaser.GameObjects.Graphics;
       overlay!: Phaser.GameObjects.Graphics;
       ghost!: Phaser.GameObjects.Image;
@@ -104,6 +114,7 @@ export function EarthScene(props: Props) {
       }> = [];
       lastBurstSeq = 0;
       signature = "";
+      previous = new Set<string>();
       ready = false;
 
       preload() {
@@ -121,6 +132,7 @@ export function EarthScene(props: Props) {
         const ground = this.ground;
         const ctx = ground.context;
         const left = 592, top = 224;
+        this.shore = [];
         ctx.clearRect(0, 0, ground.width, ground.height);
         const stamp = (frame: number, x: number, y: number) =>
           ground.drawFrame("terrain", frame, left + x - 40, top + y - 80, false);
@@ -184,6 +196,8 @@ export function EarthScene(props: Props) {
             ]) {
               if (tileTerrain(prog, x + dx, y + dy) !== "water") continue;
               const drop = dx + dy > 0 ? 7 : 0;
+              // Midpoint and outward normal in isometric space.
+              this.shore.push({x:pt.x+(ax+bx)/2,y:pt.y+(ay+by)/2+drop,dx:dx-dy,dy:dx+dy});
               ctx.moveTo(left + pt.x + ax, top + pt.y + ay + drop);
               ctx.lineTo(left + pt.x + bx, top + pt.y + by + drop);
             }
@@ -203,6 +217,12 @@ export function EarthScene(props: Props) {
         this.board.add(this.marker);
         this.buildings = this.add.container(0, 0);
         this.board.add(this.buildings);
+        this.life = this.add.graphics();
+        this.board.add(this.life);
+        this.label = this.add.text(0,0,"",{
+          fontFamily:"IBM Plex Mono, monospace", fontSize:"12px", fontStyle:"bold",
+          padding:{x:8,y:5}, color:"#ffda84", backgroundColor:"#0b1727"
+        }).setOrigin(.5,1).setVisible(false);
         this.overlay = this.add.graphics();
         this.board.add(this.overlay);
         this.fx = this.add.container(0, 0);
@@ -249,6 +269,18 @@ export function EarthScene(props: Props) {
           camera.reset();
           home = nextHome;
         }
+        const w = this.scale.width, h = this.scale.height;
+        const panel = p.selected ? el.parentElement?.querySelector<HTMLElement>(".inspector") : null;
+        const nextFocus = p.selected && panel ? [p.selected.x,p.selected.y,w,h,panel.offsetHeight,panel.offsetWidth].join() : "";
+        if (nextFocus !== focusKey) {
+          focusKey = nextFocus;
+          camera.setOffset(0,0);
+          goal = panel && p.selected ? focusOffset(p.selected,camera.origin(),camera.size(),panel,w,h) : {x:0,y:0};
+        }
+        const blend = reduced.matches ? 1 : 1 - Math.exp(-delta / 72);
+        offsetX += (goal.x-offsetX)*blend;
+        offsetY += (goal.y-offsetY)*blend;
+        camera.setOffset(offsetX,offsetY);
         const o = camera.origin();
         this.board
           .setPosition(Math.round(o.x), Math.round(o.y))
@@ -259,15 +291,30 @@ export function EarthScene(props: Props) {
           this.terrainSig = tSig;
           this.rebuildTerrain(p.program);
         }
+        if (!reduced.matches) this.elapsed += delta;
+        const tick = reduced.matches ? 0 : Math.floor(this.elapsed / 100);
+        if (tick !== this.tick) {
+          animateRange(this.life,this.shore,p.program,tick/10);
+          this.tick = tick;
+        }
         const mcLv = level(p.program, "command");
-        const key =
-          mcLv +
-          ":" +
-          p.program.buildings
-            .map((b) => [b.kind, b.level, b.x, b.y].join())
-            .join("|");
+        const buildingKeys = p.program.buildings.map(b => [b.kind,b.level,b.x,b.y].join());
+        const key = mcLv + ":" + buildingKeys.join("|");
         if (key !== this.signature) {
+          if (this.signature && !reduced.matches) {
+            for (const b of p.program.buildings) {
+              if (this.previous.has([b.kind,b.level,b.x,b.y].join())) continue;
+              const pt = project(b.x,b.y);
+              for (let i=0;i<10;i++) {
+                const dust = this.add.rectangle(pt.x+(i-5)*5,pt.y,4,4,i%2?0xffdb79:0xe0e1c9);
+                this.fx.add(dust);
+                this.tweens.add({targets:dust,x:dust.x+(i-5)*3,y:pt.y-10-i%3*9,alpha:0,duration:600,onComplete:()=>dust.destroy()});
+              }
+            }
+          }
+          this.previous = new Set(buildingKeys);
           this.signature = key;
+          this.tick = -1;
           this.buildings.removeAll(true);
 
           const items: Array<{
@@ -321,6 +368,17 @@ export function EarthScene(props: Props) {
         if (p.collectBurst && p.collectBurst.seq !== this.lastBurstSeq) {
           this.lastBurstSeq = p.collectBurst.seq;
           const pt = project(p.collectBurst.x, p.collectBurst.y);
+          const target = el.parentElement?.querySelector<HTMLElement>(".res-pill."+p.collectBurst.resource);
+          if (target && !reduced.matches) {
+            const dest = target.getBoundingClientRect(), rect = el.getBoundingClientRect();
+            for(let i=0;i<3;i++) {
+              const token = this.add.image(o.x+pt.x*camera.size()+i*5,o.y+(pt.y-34)*camera.size(),p.collectBurst.resource).setDisplaySize(18,18);
+              this.tweens.add({targets:token,delay:i*65,duration:410,ease:"Quad.easeIn",
+                x:dest.left-rect.left+18,y:dest.top-rect.top+18,
+                onComplete:()=>{ token.destroy(); if(!i) target.animate([{backgroundColor:"#476478"},{backgroundColor:"#0b1829"}],350); }
+              });
+            }
+          }
           const txt = this.add
             .text(pt.x, pt.y - 34, p.collectBurst.text, {
               fontFamily: "IBM Plex Mono, monospace",
@@ -334,7 +392,7 @@ export function EarthScene(props: Props) {
           this.fx.add(txt);
           this.tweens.add({
             targets: txt,
-            y: pt.y - 58,
+            y: pt.y - (reduced.matches ? 34 : 58),
             alpha: 0,
             duration: 950,
             ease: "Cubic.easeOut",
@@ -344,7 +402,7 @@ export function EarthScene(props: Props) {
 
         // Animated pixel base crew strolling along roads and between facilities
         this.crewGfx.clear();
-        const dtCrew = Math.min(delta, 80) / 1000;
+        const dtCrew = reduced.matches ? 0 : Math.min(delta, 80) / 1000;
         for (const c of this.crew) {
           if (c.pause > 0) {
             c.pause -= dtCrew;
@@ -389,7 +447,7 @@ export function EarthScene(props: Props) {
         this.overlay.clear();
         const storageCaps = getStorageCaps(p.program);
         const hopperCaps = getCollectorCaps(p.program);
-        const bob = Math.round(Math.sin(time * 0.003) * 1.25);
+        const bob = reduced.matches ? 0 : Math.round(Math.sin(time * 0.003) * 1.25);
         badgeHits.length = 0;
 
         for (const tanksBuilding of p.program.buildings.filter((b) => b.kind === "tanks")) {
@@ -517,8 +575,16 @@ export function EarthScene(props: Props) {
                 .strokePath();
             }
         }
+        this.label.setVisible(false);
         if (p.selected) {
           const { x, y } = project(p.selected.x, p.selected.y);
+          const current = p.program.buildings.find(b=>b.x===p.selected!.x && b.y===p.selected!.y);
+          if (current || p.placing) {
+            const title = p.placing ? FACILITIES[p.placing].shortName : FACILITIES[current!.kind].shortName + " · LV " + current!.level;
+            if (title !== this.lastLabel) {this.label.setText(title); this.lastLabel=title;}
+            const labelY = o.y + (y-49)*camera.size();
+            this.label.setPosition(Math.round(o.x+x*camera.size()),Math.round(labelY)).setVisible(labelY>87);
+          }
           const bad = p.placing
             ? placement(p.program, p.placing, p.selected.x, p.selected.y, p.movingFrom)
             : "";
@@ -534,6 +600,13 @@ export function EarthScene(props: Props) {
             .closePath()
             .fillPath()
             .strokePath();
+          // Bright front corners stay visible in front of tall sprites.
+          this.overlay.fillStyle(c,1);
+          for (const side of [-1,1]) {
+            for (let i=0;i<6;i++) {
+              this.overlay.fillRect(x+side*(32-2*i)-1,y+i,3,3);
+            }
+          }
           if (p.placing)
             this.ghost
               .setVisible(true)

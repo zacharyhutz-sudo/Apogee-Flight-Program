@@ -88,7 +88,7 @@ export function flightPrompt(save: Snapshot, paused: boolean): FlightGuidePrompt
       target: "appe",
       title: "Milo Voss · Orbit Telemetry",
       ack: "apPeSeen",
-      text: "Watch AP & PE in telemetry (tap the three-dot button for additional readouts): AP (Apoapsis) is the highest point your trajectory will reach; PE (Periapsis) is the lowest point. Push AP past your altitude target — and on orbital flights, pitch sideways to raise PE above 30 km for a stable orbit.",
+      text: "AP (Apoapsis) is your highest point. PE (Periapsis) is your lowest. For a stable orbit, raise PE above 30 km.",
     };
   }
 
@@ -102,7 +102,7 @@ export function flightPrompt(save: Snapshot, paused: boolean): FlightGuidePrompt
   if (sounding) {
     return {
       target: "altitude",
-      text: `Watch ALT. Tap telemetry details to check AP, your projected high point. At ${SOUNDING_TARGET / 1000} kilometers, that reading is ours. Hold the left or right screen edges if you need to steer.`,
+      text: `Watch ALT. Stay upright until you reach ${SOUNDING_TARGET / 1000} km. Hold the screen edges to steer.`,
     };
   }
 

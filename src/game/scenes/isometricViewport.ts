@@ -10,13 +10,16 @@ export function isometricViewport(
   onTap: (tile: Tile, art: Tile, scale: number) => void,
   onResize: (width: number, height: number) => void,
   onChange?: () => void,
+  portraitZoom = 1,
 ) {
   let width = el.clientWidth, height = el.clientHeight;
   let scale = 1, panX = 0, panY = 0, span = 0;
   let moved = false, startX = 0, startY = 0;
   const points = new Map<number, Tile>();
-  const size = () => Math.min(width / 455, height / 340, 2.35) * scale;
-  const origin = () => ({ x: width / 2 + panX, y: height * 0.49 + panY - 112 * size() });
+  const size = () => Math.min(width / 455 * (height > width ? portraitZoom : 1), height / 340, 2.35) * scale;
+  let offset = { x: 0, y: 0 };
+  const setOffset = (x: number, y: number) => { offset = {x, y}; };
+  const origin = () => ({ x: width / 2 + panX + offset.x, y: height * 0.49 + panY + offset.y - 112 * size() });
   const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
   function shift(dx: number, dy: number) {
@@ -103,5 +106,5 @@ export function isometricViewport(
     el.removeEventListener("wheel", wheel);
   }
 
-  return { size, origin, zoomBy, reset, destroy };
+  return { size, setOffset, origin, zoomBy, reset, destroy };
 }
