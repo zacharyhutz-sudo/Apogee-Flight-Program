@@ -1,3 +1,4 @@
+import {Patch} from "./Patch";
 import { RangeIcon } from "./RangeIcon";
 import { BaseNavigator, type BaseDestination } from "./BaseNavigator";
 import { hasResumableFlight } from "./useMission";
@@ -162,6 +163,7 @@ export function LaunchSite({
   const [placing, G] = useState<Kind | null>(null);
   const [movingFrom, setMovingFrom] = useState<Tile | null>(null);
   const [pending, Q] = useState<Job | "practice">("practice");
+  const [filter,setFilter]=useState("All");
   const [boardNotice, setBoardNotice] = useState("");
   const [message, M] = useState("");
   const [burst, setBurst] = useState<CollectBurst | null>(null);
@@ -339,6 +341,7 @@ export function LaunchSite({
   function showPanel(v: "build" | "board" | "cloud" | "store" | "crew") {
     cancel();
     setBoardNotice("");
+    if(v==="board")setFilter("All");
     if (v === "board" && hasRotatingContracts(p)) m.refreshRotatingBoard();
     P(v);
   }
@@ -413,6 +416,10 @@ export function LaunchSite({
   }
 
   const nowMs = Date.now();
+  const openJob = (job: Job) => CONTRACTS[job].tier <= level(p,"command") && !contractCooldownRemainingMs(p,job,nowMs);
+  const completed = CONTRACT_JOBS.filter(job=>p.completed[job]>0);
+  const suggested = CONTRACT_JOBS.find(job=>openJob(job) && !p.completed[job]);
+  const visibleJobs = CONTRACT_JOBS.filter(job=>filter==="Completed" ? p.completed[job]>0 : filter==="Open" ? openJob(job) : true);
   const busyCrews = activeUpgrades(p, nowMs).length;
   const totalCrews = maxBuilderSlots(p);
   const activeLv = builtAtTile ? builtAtTile.level : 0;
@@ -817,7 +824,7 @@ export function LaunchSite({
                     ? "Contracts fund your space program with Credits (C) and Research Data (RD). Use Free simulation at the top anytime to test a rocket at zero credit or fuel cost."
                     : contractsStepNum === 1
                       ? "Each Program Milestone shows its goal, estimated hardware & propellant cost, mass, and payout. Upgrading Mission Control unlocks Tier 2 contracts at Lv 2 and Rotating Contracts at Lv 3."
-                      : "Let’s start with Atmospheric Sounding (reach 15 km). The sponsor covers hardware (0 C) if you use their rocket, or you can fly your own VAB blueprint. Tap VAB on Atmospheric Sounding to continue!"}
+                      : "Let’s start with Atmospheric Sounding (reach 15 km). The sponsor covers hardware (0 C) if you use their rocket, or you can fly your own VAB blueprint. Tap Prepare on Atmospheric Sounding to continue!"}
                 </MiloGuide>
               ) : (
                 needsFlight && (
@@ -834,7 +841,15 @@ export function LaunchSite({
                 <Rocket />
                 Free simulation · No cost or payout
               </button>
-              {hasRotatingContracts(p) && (() => {
+              <section className="career">
+                <div><strong>Flight record</strong><span>{completed.length} / {CONTRACT_JOBS.length} patches</span></div>
+                <div className="career-track">{CONTRACT_JOBS.map(job=><i key={job} className={p.completed[job]?"earned":job===suggested?"next":""} />)}</div>
+                <div className="job-tabs">
+                  {["All","Open","Completed","Rotating"].map(f=>f==="Rotating" && !hasRotatingContracts(p)?null:
+                  <button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}
+                </div>
+              </section>
+              {(filter==="All" || filter==="Rotating") && hasRotatingContracts(p) && (() => {
                 const board = ensureRotatingBoard(p, nowMs);
                 const rerollPrice = rerollCostCredits(board);
                 const refreshLeftSec = Math.max(0, Math.ceil((board.nextRefreshAtMs - nowMs) / 1000));
@@ -864,7 +879,7 @@ export function LaunchSite({
                         return (
                           <article className="contract contract-rotating" key={offer.id}>
                             <header>
-                              <h3>{offer.name}</h3>
+                              <Patch name={offer.name}/><h3>{offer.name}</h3>
                               <span className={"tier-chip tier-" + offer.tier}>
                                 Tier {offer.tier} · {formatDuration(expSec)}
                               </span>
@@ -912,7 +927,7 @@ export function LaunchSite({
                                 aria-label={"Accept " + offer.name}
                                 onClick={() => pickRotating(offer)}
                               >
-                                VAB <ArrowRight />
+                                Prepare <ArrowRight />
                               </button>
                             </div>
                           </article>
@@ -922,9 +937,11 @@ export function LaunchSite({
                   </section>
                 );
               })()}
+              {filter!=="Rotating" && <>
               <h3 className="contract-section-title">Program Milestones</h3>
+              {!visibleJobs.length && <p>{filter==="Completed"?"Complete a contract to earn your first patch.":"Check All for unlock requirements."}</p>}
               <div className="contract-list">
-                {CONTRACT_JOBS.map((job) => {
+                {visibleJobs.map((job) => {
                   const c = CONTRACTS[job];
                   const vehicle = contractVehicle(p, job);
                   const q = quote(p, job, vehicle);
@@ -942,10 +959,11 @@ export function LaunchSite({
                         "contract" + (reason ? " contract-locked" : "")
                       }
                       data-milo-focus={contractsTour && contractsStepNum === 1 && job === "sounding"}
-                      key={job}
+                      key={job} data-next={job===suggested}
                     >
                       <header>
-                        <h3>{c.name}</h3>
+                        <Patch name={c.name} earned={p.completed[job]>0}/>
+                        <h3>{job===suggested && <small>Suggested next</small>}{c.name}</h3>
                         <span className={"tier-chip tier-" + c.tier}>
                           {c.tierLabel}
                         </span>
@@ -979,13 +997,13 @@ export function LaunchSite({
                           {q.isRepeat ? " (Repeat)" : ""}
                         </span>
                         <button
-                          className={!reason ? "primary" : ""}
+                          className={reason ? "" : job===suggested ? "primary" : "secondary"}
                           disabled={Boolean(reason)}
                           data-milo-focus={needsFlight && job === "sounding" && !reason && (!contractsTour || contractsStepNum === 2)}
                           aria-label={"Accept " + c.name}
                           onClick={() => pick(job)}
                         >
-                          VAB <ArrowRight />
+                          Prepare <ArrowRight />
                         </button>
                       </div>
                       {reason && <small className="lock-note">{reason}</small>}
@@ -1000,7 +1018,7 @@ export function LaunchSite({
                     </article>
                   );
                 })}
-              </div>
+              </div></>}
             </>
           )}
 

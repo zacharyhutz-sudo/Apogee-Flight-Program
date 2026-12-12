@@ -9,7 +9,7 @@ import {
 } from "react";
 import {
   Minus,
-  Scan,
+  Scan, Undo2, Redo2,
   ArrowDown,
   ArrowUp,
   Check,
@@ -281,11 +281,29 @@ export function Workshop({
     return analysis.topology.tankGroups.find((g) => g.id === gid) ?? null;
   }, [selectedPart, analysis.topology]);
 
+  type Stack = RocketBlueprint["parts"][];
+  const history = useRef(new Map<string,{past:Stack;future:Stack}>());
+  const edits = history.current.get(activeBp.id) ?? {past:[],future:[]};
+  function restoreEdit(from:Stack,to:Stack) {
+    if (drag?.active || !from.length) return;
+    const parts = from[from.length-1];
+    if (!m.saveBlueprint({...activeBp,parts:structuredClone(parts),version:activeBp.version+1})) return;
+    from.pop();
+    to.push(structuredClone(activeBp.parts));
+    setSelectedUid(null); setPlacing(null); setCandidates([]); setPanel(null);
+    setNotice(""); setSavedMsg(""); camera.fit();
+  }
   function mutateBlueprint(fn: (bp: RocketBlueprint) => RocketBlueprint) {
     camera.hold();
     const next = fn(structuredClone(activeBp));
     next.parts = syncBlueprintHierarchy(next.parts);
-    m.saveBlueprint(next);
+    if (!m.saveBlueprint(next)) return;
+    if (next.version !== activeBp.version) {
+      edits.past.push(structuredClone(activeBp.parts));
+      if (edits.past.length>32) edits.past.shift();
+      edits.future.length = 0;
+      history.current.set(activeBp.id,edits);
+    }
     setNotice("");
     setSavedMsg("");
   }
@@ -884,6 +902,12 @@ export function Workshop({
     setPlacing(null);
     setPanel("edit");
     focusAfterEdit.current = uid;
+    mutateBlueprint(bp=>quickDesign(bp,partId,uid));
+    setSelectedUid(uid);
+  }
+
+  function quickDesign(bp:RocketBlueprint,partId:PartId,uid:string) {
+    const def=PARTS[partId];
     const hasTwoStages = activeBp.parts.some((x) => x.stage >= 1);
     const upperStage = hasTwoStages ? 1 : Math.min(1, limits.maxStages - 1);
 
@@ -906,13 +930,11 @@ export function Workshop({
           ? { parentUid: hostTank.pt.uid }
           : {}),
       };
-      mutateBlueprint((bp) => {
+      {
         bp.parts.push(item);
         bp.version++;
         return bp;
-      });
-      setSelectedUid(uid);
-      return;
+      }
     }
 
     if (partId === "legs_mk1") {
@@ -929,13 +951,11 @@ export function Workshop({
         mount: "side",
         ...(hostTank ? { parentUid: hostTank.pt.uid } : {}),
       };
-      mutateBlueprint((bp) => {
+      {
         bp.parts.push(item);
         bp.version++;
         return bp;
-      });
-      setSelectedUid(uid);
-      return;
+      }
     }
 
     const defaultStage =
@@ -959,7 +979,7 @@ export function Workshop({
         symmetry: 1,
         mount: "center",
       };
-      mutateBlueprint((bp) => {
+      {
         if (targetTank) {
           const idx = bp.parts.findIndex((x) => x.uid === targetTank.pt.uid);
           bp.parts.splice(idx + 1, 0, item);
@@ -968,9 +988,7 @@ export function Workshop({
         }
         bp.version++;
         return bp;
-      });
-      setSelectedUid(uid);
-      return;
+      }
     }
 
     const item: PlacedPart = {
@@ -980,13 +998,12 @@ export function Workshop({
       symmetry: 1,
       mount: "center",
     };
-    mutateBlueprint((bp) => {
+    {
       bp.version++;
       if (def.category === "pod") bp.parts.unshift(item);
       else bp.parts.push(item);
       return bp;
-    });
-    setSelectedUid(uid);
+    }
   }
 
   function selectForEdit(uid: string, worldX?: number) {
@@ -1404,6 +1421,12 @@ export function Workshop({
     return seams;
   }, [layout.stackNodes]);
 
+  const preview = useMemo(()=>{
+    if (!placing || !validSlots.length) return null;
+    const draft=quickDesign(structuredClone(activeBp),placing,"preview");
+    draft.parts=syncBlueprintHierarchy(draft.parts);
+    return analyzeBlueprint(draft,limits);
+  },[activeBp,placing,selectedUid,validSlots.length,limits.labLevel,limits.maxStages]);
   const placementHint = validSlots.length
     ? "Tap a highlighted socket"
     : (slots.find((s) => s.reason)?.reason ?? "Add a compatible tank first");
@@ -1577,6 +1600,7 @@ export function Workshop({
           aria-label="Rocket assembly bay"
           data-milo-focus={vabTour && vabStepNum === 0}
         >
+          <div className="hangar" aria-hidden="true"><i/><i/></div>
           <svg
             ref={svgRef}
             viewBox={`${vx} ${vy} ${vw} ${vh}`}
@@ -1924,6 +1948,11 @@ export function Workshop({
             {blocking ? <TriangleAlert size={14} /> : <Check size={14} />}
             {blocking ? "Check vehicle" : "Flight ready"}
           </button>
+          {(edits.past.length>0 || edits.future.length>0) && !placing && !drag?.active &&
+            <div className="bay-history">
+              <button aria-label="Undo edit" title="Undo" disabled={!edits.past.length} onClick={()=>restoreEdit(edits.past,edits.future)}><Undo2/></button>
+              <button aria-label="Redo edit" title="Redo" disabled={!edits.future.length} onClick={()=>restoreEdit(edits.future,edits.past)}><Redo2/></button>
+            </div>}
           <div className="bay-camera" aria-label="Bay camera">
             <button aria-label="Zoom in" onClick={() => camera.zoom(1.25)}>
               <Plus />
@@ -2044,6 +2073,9 @@ export function Workshop({
                     Mirror {selectedPart.symmetry}×
                   </button>
                 )}
+                <button aria-label="Duplicate part" onClick={()=>chooseCatalogPart(selectedPart.partId)}>
+                  <Copy size={16}/> Duplicate
+                </button>
                 <button
                   className="danger"
                   aria-label="Remove part"
@@ -2432,6 +2464,12 @@ export function Workshop({
       )}
       {placing && (
         <div className="placement-bar">
+          {preview && <div className="design-preview" aria-label="Quick add preview">
+            <span>Mass <b>{preview.wetTonnes.toFixed(1)}t</b></span>
+            <span>TWR <b>{preview.liftoffTwr.toFixed(2)}</b></span>
+            <span>Δv <b>{Math.round(preview.totalDeltaV)} m/s</b></span>
+            <span>Cost <b>{preview.hardwareCost} C</b></span>
+          </div>}
           <div>
             <strong>{PARTS[placing].name}</strong>
             <small>{placementHint}</small>

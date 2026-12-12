@@ -1,0 +1,28 @@
+dialog:has(.career){width:min(94vw,490px)}
+.career{display:grid;gap:8px;margin:4px 0 14px}
+.career>div,.flight-recap,.preferences{display:flex;justify-content:space-between;gap:4px}
+.career>div:first-child span,.contract h3 small{color:var(--amber);font:500 11px var(--mono)}
+.career-track i{flex:1;height:5px;background:#38506b}
+.career-track .next{background:var(--amber)}
+.career-track .earned{background:var(--mint)}
+.job-tabs button{flex:auto;min-width:0;padding:0 4px;font-size:13px}
+.contract[data-next=true]{border-color:var(--amber)}
+.contract .patch{width:40px;flex:none}
+.contract h3{flex:1}
+.contract h3 small{display:block;text-transform:uppercase;letter-spacing:.08em}
+.contract .mission-row button{font-size:14px}
+.contract-locked .patch{filter:grayscale(1);opacity:.7}
+.mission-complete section>.patch{width:74px;height:auto}
+.flight-recap{margin:12px 0;padding:10px;background:#0b192c;color:#bcd0df;font-size:12px}
+.flight-recap b{display:block;color:white;font:500 12px var(--mono)}
+.hangar{position:absolute;inset:0;pointer-events:none;display:flex;justify-content:space-between;background:repeating-linear-gradient(0deg,transparent 0 76px,#08192a66 76px 80px),radial-gradient(ellipse at top,#45789155,transparent 70%)}
+.hangar i{width:9%;border-inline:4px solid #344f64;background:linear-gradient(45deg,transparent 43%,#344e62 44% 52%,transparent 53%) 0 0/100% 44px,linear-gradient(-45deg,transparent 43%,#30485b 44% 52%,transparent 53%) 0 0/100% 44px,#0c1b2a}
+.hangar:after{content:"";position:absolute;inset:0 0 auto;height:14px;background:repeating-linear-gradient(90deg,#293d50 0 30px,#c6f5ff 30px 64px,#293d50 64px 96px);border-block:5px solid #0d202e;box-shadow:0 8px 18px #abeaff30}
+.vab-svg{position:relative}
+.bay-history{position:absolute;left:8px;bottom:8px;display:flex;gap:3px}
+.bay-history button{padding:0}
+.placement-bar{flex-wrap:wrap}
+.placement-bar .design-preview{display:flex;flex:0 0 100%;justify-content:space-around;background:var(--panel-deep);font:500 11px var(--mono);padding:5px;text-align:center}
+.design-preview b{display:block;color:var(--teal)}
+@media(max-height:475px){.mission-complete section>.patch{float:left;width:42px}.mission-complete section h1{font-size:24px}.flight-recap{margin:4px;padding:5px}.mission-complete section dl{margin:6px}.placement-bar .design-preview b{display:inline}.bay-history{left:4px;bottom:2px}}
+@media(prefers-reduced-motion:no-preference){.mission-complete .patch,.crew-reveal{animation:award .45s ease-out}@keyframes award{from{opacity:0;transform:scale(.7) rotate(-15deg)}70%{transform:scale(1.06)}}}

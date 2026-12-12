@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
-import { Flag } from "lucide-react";
+import {Patch} from "./Patch";
+import {speed} from "../sim/flight";
 import type { Flight } from "../sim/flight";
 
 export function MissionComplete({ flight, choose }: { flight: Flight; choose: (base: boolean) => void }) {
@@ -13,14 +14,19 @@ export function MissionComplete({ flight, choose }: { flight: Flight; choose: (b
   }, []);
   const reward = flight.completion!;
   return <dialog ref={ref} className="mission-complete" aria-labelledby="complete-title" onCancel={e => e.preventDefault()}>
-    <section><Flag aria-hidden="true" />
+    <section><Patch name={reward.name} earned/>
       <h1 id="complete-title" tabIndex={-1} ref={heading}>Mission complete</h1>
       <p>{reward.name}</p>
       <dl><div><dt>Credits</dt><dd>+{reward.credits.toLocaleString("en-US")}</dd></div>
         <div><dt>Research</dt><dd>+{reward.research.toLocaleString("en-US")}</dd></div></dl>
-      <button className="primary" onClick={() => choose(false)}>{flight.status === "flying" ? "Continue flying" :
+      <div className="flight-recap">
+        <span>Elapsed<b>{Math.floor(flight.t/60)}m {Math.floor(flight.t%60)}s</b></span>
+        {flight.launchOrigin!=="moon" && <span>Peak altitude<b>{(flight.maxAlt/1000).toFixed(1)} km</b></span>}
+        <span>Speed<b>{Math.round(speed(flight))} m/s</b></span>
+      </div>
+      <button className={reward.name==="Atmospheric Sounding"?"":"primary"} onClick={() => choose(false)}>{flight.status === "flying" ? "Continue flying" :
         flight.status === "landed" ? "View landing site" : "View flight result"}</button>
-      <button onClick={() => choose(true)}>Return to base</button>
+      <button className={reward.name==="Atmospheric Sounding"?"primary":""} onClick={() => choose(true)}>Return to base</button>
       <small>{flight.launchOrigin === "moon" ? "Lunar Base" : "Earth Base"}</small>
     </section>
   </dialog>;
