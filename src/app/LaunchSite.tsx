@@ -1,3 +1,4 @@
+import {Preferences} from "./Feedback";
 import {Patch} from "./Patch";
 import { RangeIcon } from "./RangeIcon";
 import { BaseNavigator, type BaseDestination } from "./BaseNavigator";
@@ -1118,6 +1119,7 @@ export function LaunchSite({
             <button onClick={() => showPanel("store")}><Gem /> Nova Shards · Testing store</button>
           </div>}
           {panel === "more" && <>
+            <Preferences/>
             <div className="menu-grid">
               <button onClick={() => showPanel("cloud")}><Cloud />Cloud save</button>
               <button onClick={() => showPanel("store")}><Store />Store</button>

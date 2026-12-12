@@ -1,3 +1,5 @@
+import {Countdown, Preferences, useFlightFeedback, wantsCountdown} from "./Feedback";
+import {Attitude, OrbitTools} from "./Instruments";
 import { ownedBases, type BaseDestination } from "./BaseNavigator";
 import { flightPrompt } from "./miloFlight";
 import { MiloGuide } from "./MiloGuide";
@@ -97,6 +99,8 @@ export default function App() {
     o = orbit(s);
   const [dialog, D] = useState(""),
     [error, E] = useState("");
+  useFlightFeedback(s);
+  const [apsis,selectApsis] = useState<"Ap"|"Pe"|null>(null);
   const [steerDir, setSteerDir] = useState<-1 | 0 | 1>(0);
   const steerDirRef = useRef<-1 | 0 | 1>(0);
   const steerPointerId = useRef<number | null>(null);
@@ -192,7 +196,7 @@ export default function App() {
 
   function primary() {
     if (!m.loaded || lowThrust || (flying && !booster && !fuelPct)) return;
-    if (pad) m.launch();
+    if (pad) { if(wantsCountdown()) D("countdown"); else m.launch(); }
     else if (ended) m.reset();
     else if (booster) {
       if (fuelPct > 1) open("stage");
@@ -542,7 +546,7 @@ export default function App() {
         </div>
         {(!active || mapVisited) && <div className={"orbital-layer" + (active ? " leaving" : "")}
           hidden={active && !fading} aria-hidden={active} inert={active}>
-          <OrbitalMap key={mapKey} toolbar={active ? null : toolbar} s={s} entry={mapEntry} camera={mapCam} trackingLevel={trackingLevel}
+          <OrbitalMap onApsis={point=>{selectApsis(point);D("warp");}} key={mapKey} toolbar={active ? null : toolbar} s={s} entry={mapEntry} camera={mapCam} trackingLevel={trackingLevel}
             onOpenFlight={() => { rocketCam.current?.setZoom?.(0.32); toggleView(false); }} />
         </div>}
         <div className="shade" aria-hidden="true" />
@@ -626,7 +630,7 @@ export default function App() {
                     if (s.chuteDeployed && flying && active) {
                       m.warp(m.rate === 3 ? 1 : 3);
                     } else {
-                      D("warp");
+                      selectApsis(null); D("warp");
                     }
                   }}
                 >
@@ -759,6 +763,7 @@ export default function App() {
               </button>
             </div>
 
+            {active && flying && <Attitude s={s}/>}
             <div className={"flight-actions" + (pad ? " actions-pad" : "")}>
               {flying && (s.hasLegs !== false || s.hasChute !== false) && (
                 <div className="landing-toggles">
@@ -823,7 +828,7 @@ export default function App() {
                 )}
 
                 <button
-                  className="primary"
+                  className={booster && flying && fuelPct>1?"stage-wait":"primary"}
                   data-milo-focus={radio?.target === "command"}
                   aria-label={primaryLabel()}
                   disabled={
@@ -840,7 +845,7 @@ export default function App() {
                   ) : (
                     <Radio />
                   )}
-                  {actionText}
+                  {actionText}{booster && flying && fuelPct>1 && <small>· {Math.ceil(fuelPct)}% fuel</small>}
                 </button>
 
                 {pad && isRealContract && (
@@ -861,6 +866,7 @@ export default function App() {
         </div>
 
         {!isRealContract && flightNotice}
+        {s.status==="lost" && !dialog && <button className="loss-link" onClick={()=>D("loss")}>Review impact</button>}
         {!s.completion && s.status === "landed" && s.body === "moon" && m.mission.program.lunar.unlocked &&
           <button className="visit-moon-landing" onClick={m.openLunar}>Moon outpost · Visit base</button>}
       </main>
@@ -871,6 +877,8 @@ export default function App() {
           tone={["reset", "import", "stage"].includes(dialog) ? "warning" : undefined}
           title={
             {
+              countdown:"Launch sequence",
+              loss:"Flight debrief",
               menu: "Mission menu",
               plan: "Flight plan",
               log: "Event log",
@@ -885,8 +893,19 @@ export default function App() {
           }
           close={() => D("")}
         >
+          {dialog==="countdown" && <Countdown cancel={()=>D("")} launch={()=>{D("");if(pad && inFlight)m.launch();}}/>}
+          {dialog==="loss" && <section className="loss-card">
+            <h3>Vehicle lost · T+ {clock(s.t)}</h3>
+            <p>{s.crashReason || "Surface impact"}</p>
+            <strong>Next attempt</strong>
+            {s.crashReason?.includes("lateral") && <p>Reduce sideways speed before the final descent.</p>}
+            {s.crashReason?.includes("tilt") && <p>Bring the nose upright. Keep tilt below {touchdown.maxTilt}°.</p>}
+            {(!s.crashReason || s.crashReason.includes("vertical")) && <p>Start braking earlier. Aim for less than {touchdown.maxVr} m/s at touchdown.</p>}
+            <button className="primary" onClick={()=>{D("");m.reset()}}>Return to pad</button>
+          </section>}
           {dialog === "menu" && (
             <>
+              <Preferences/>
               <div className="menu-grid">
                 <button aria-label="Earth launch site"
                   onClick={() => {
@@ -986,6 +1005,7 @@ export default function App() {
           )}
           {dialog === "warp" && (
             <>
+              {flying && !canChuteWarp(s) && <OrbitTools s={s} paused={m.paused} selected={apsis} go={point=>{m.warpTo(point);D("")}}/>}
               <div className="rates">
                 {(canChuteWarp(s) ? [1, 3] : [1, 5, 20, 100, 500]).map((n) => (
                   <button
@@ -1043,7 +1063,8 @@ export default function App() {
                   screen while thrusting to turn east into your gravity turn.
                 </li>
                 <li>
-                  <b>Stage & orbit.</b> Tap Stage when the booster runs dry,
+                  <b>Attitude.</b> Amber shows pitch. Green marks velocity and the red cross marks the opposite direction. Tap Ap or Pe on the map for coast controls.</li>
+                <li><b>Stage & orbit.</b> Tap Stage when the booster runs dry,
                   then burn horizontally near apoapsis until periapsis clears 30
                   km.
                 </li>
@@ -1202,9 +1223,9 @@ export default function App() {
               {error}
             </p>
           )}
-          <button className="close-bottom" onClick={() => D("")}>
+          {dialog !== "countdown" && <button className="close-bottom" onClick={() => D("")}>
             {["stage", "reset", "import"].includes(dialog) ? "Cancel" : "Close"}
-          </button>
+          </button>}
         </Dialog>
       )}
     </>

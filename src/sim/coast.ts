@@ -89,3 +89,14 @@ export function coast(s: Flight, seconds: number): boolean {
   }
   return safe;
 }
+
+// Time until an apsis on a closed coast, including retrograde orbits.
+export function apsisTime(s:Flight,target:"Ap"|"Pe"){
+  const o=orbit(s),bp=bodyParams(s.body);
+  if(!canWarp(s)||o.e<1e-6||o.e>=.999999||Math.abs(o.h)<1||o.a<=0)return null;
+  const f=(Math.atan2(s.y,s.x)-o.arg)*Math.sign(o.h);
+  if(o.pe<=bp.AIR+500 && (target==="Pe"||Math.sin(f)<0))return null;
+  const E=Math.atan2(Math.sqrt(1-o.e**2)*Math.sin(f),o.e+Math.cos(f));
+  const seconds=positive((target==="Ap"?Math.PI:0)-(E-o.e*Math.sin(E)))*Math.sqrt(o.a**3/bp.MU);
+  return Number.isFinite(seconds)&&seconds>.05?seconds:null;
+}

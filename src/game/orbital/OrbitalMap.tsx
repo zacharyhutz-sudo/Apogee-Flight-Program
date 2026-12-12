@@ -21,11 +21,12 @@ type MapFocus = "body" | "ship" | "moon";
 export function OrbitalMap({
   s,
   trackingLevel = 1,
-  onOpenFlight, entry, camera, toolbar,
+  onApsis, onOpenFlight, entry, camera, toolbar,
 }: {
   s: Flight;
   trackingLevel?: number;
   toolbar: HTMLElement | null;
+  onApsis: (target:"Ap"|"Pe")=>void;
   onOpenFlight: () => void;
   entry: number | null;
   camera: RefObject<Camera | null>;
@@ -185,7 +186,18 @@ export function OrbitalMap({
     const matrix = e.currentTarget.getScreenCTM();
     if (pointer.moved || !matrix) return;
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
-    if (Math.hypot(pt.x - cx, pt.y - cy) < 22) {
+    const dx=pt.x-pivotX,dy=pt.y-pivotY;
+    const localX=pivotX+dx*Math.cos(radians)+dy*Math.sin(radians);
+    const localY=pivotY-dx*Math.sin(radians)+dy*Math.cos(radians);
+    if(s.status==="flying") {
+      for (const a of ["Ap","Pe"] as const) {
+        const distance=a==="Ap"?-(bp.R+o.ap):bp.R+o.pe;
+        if(a==="Pe" && o.pe<0) continue;
+        const [mx,my]=point(distance*Math.cos(o.arg),distance*Math.sin(o.arg));
+        if(Math.hypot(localX-mx,localY-my)<18){onApsis(a);return;}
+      }
+    }
+    if (Math.hypot(localX - cx, localY - cy) < 22) {
       setFocus("ship");
       P([0, 0]);
     }
@@ -196,13 +208,14 @@ export function OrbitalMap({
     if (!Number.isFinite(px + py)) return null;
     return (
       <g transform={`translate(${px} ${py})`}>
-        <circle r="2.6" fill="#93d9cd" />
+        <circle r="6" fill="#122437" stroke={name==="Ap"?"#ffcd67":"#64e0cb"} strokeWidth="2"/>
+        <circle r="2" fill="#f1ffff" />
         <text
           x={name === "Ap" ? 8 : -8}
           y={name === "Ap" ? -7 : 13}
           textAnchor={name === "Ap" ? "start" : "end"}
         >
-          {name}
+          {name} {Math.round((name==="Ap"?o.ap:o.pe)/1000)} km
         </text>
       </g>
     );
@@ -234,6 +247,9 @@ export function OrbitalMap({
             <stop offset=".6" stopColor={isMoon ? "#646d77" : "#203e50"} />
             <stop offset="1" stopColor={isMoon ? "#3b424a" : "#102133"} />
           </radialGradient>
+          <linearGradient id="twilight" x1="0" x2="1" y1="0" y2=".4">
+            <stop offset=".35" stopColor="#051326" stopOpacity="0"/><stop offset=".67" stopColor="#071323" stopOpacity=".25"/><stop offset="1" stopColor="#01091c" stopOpacity=".91"/>
+          </linearGradient>
           <pattern
             id="grid"
             width="22"
@@ -280,6 +296,17 @@ export function OrbitalMap({
           stroke={isMoon ? "#c5ccd4" : "#6a9499"}
           strokeWidth=".8"
         />
+        <g clipPath="url(#earth)">
+          <g transform={`translate(${ox} ${oy}) scale(${D*zoom/100})`}>
+            {isMoon? [[-31,-45,19],[38,22,28],[-65,27,14],[34,-37,9],[-20,78,12]].map(([x,y,r])=><circle key={x} cx={x} cy={y} r={r} stroke="#b6c4d1" strokeWidth="2" fill="#435164"/>):
+              <>
+                <path fill="#478c81" d="M-99-48-70-76-45-78-30-66-8-65-24-41-36-37-40-17-59-14-54-2-37 3-20 14-29 38-49 61-51 81-62 60-60 33-75 19-70-3-94-22Z M5-54 24-75 71-64 99-36 82 1 70-7 54 17 36-8 23-13 40 8 20 52 8 42 0 13-13-3 1-28 21-29 17-40Z M55 44 81 34 86 64 68 72 48 58Z"/>
+                <path fill="#c8edf1" opacity=".74" d="M-71-84-34-77-26-65-11-70 0-90 35-77 67-82V-112H-71Z M-59 87-23 79-3 86 30 81 58 92V108H-59Z"/>
+                <path d="M-84-42Q-32-18-9-37M26-42Q58-55 84-37M-12 50Q10 42 48 53M-95 24Q-61 13-42 27" fill="none" stroke="#d7f5ff" opacity=".33" strokeWidth="5"/>
+              </>}
+            <circle r="100" fill="url(#twilight)"/>
+          </g>
+        </g>
         <g
           clipPath="url(#earth)"
           opacity=".28"
@@ -347,7 +374,7 @@ export function OrbitalMap({
           opacity={1 - blend * 0.8}
           d={pts.join(" ")}
           fill="none"
-          stroke="#8fdacf"
+          stroke="#7af4e3"
           strokeWidth="1.6"
         />
         {s.status === "flying" &&
@@ -377,6 +404,7 @@ export function OrbitalMap({
           );
         })}
         <g transform={`translate(${cx} ${cy})`}>
+          <circle r="12" fill="#ffc287" opacity=".15"/>
           <circle r="7" fill="#1e2732" stroke="#f3b67f" />
           <path
             d="M0 -5 L3.4 3 L0 2 L-3.4 3Z"

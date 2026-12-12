@@ -53,7 +53,7 @@ import {
   step,
   type Flight,
 } from "../sim/flight";
-import { coast } from "../sim/coast";
+import { coast, apsisTime } from "../sim/coast";
 import {
   checkpoint,
   fresh,
@@ -83,6 +83,7 @@ export function hasResumableFlight(data: Snapshot) {
 export function useMission() {
   const mission = useRef(fresh()),
     vessel = useRef<Flight>(mission.current.flight);
+  const stopAt = useRef<{flight:Flight;time:number;target:"Ap"|"Pe"} | null>(null);
   const rate = useRef(1),
     paused = useRef(false),
     ready = useRef(false),
@@ -510,7 +511,17 @@ export function useMission() {
     refresh();
   }
 
+  function warpTo(target:"Ap"|"Pe") {
+    const flight=vessel.current;
+    const seconds=apsisTime(flight,target);
+    if (seconds===null || paused.current) return;
+    warp(20);
+    if(rate.current===20 && !mission.current.program.warpAlert)
+      stopAt.current={flight,time:flight.t+seconds,target};
+  }
+
   function warp(value: number) {
+    stopAt.current=null;
     if (value === 3 && vessel.current.chuteDeployed && vessel.current.status === "flying") {
       vessel.current.throttle = 0;
     }
@@ -782,6 +793,7 @@ export function useMission() {
       last = now;
       const s = vessel.current;
       const program = mission.current.program;
+      if (rate.current===1 || paused.current || stopAt.current?.flight !== s) stopAt.current=null;
       const baseOpen = mission.current.view === "site" || mission.current.view === "lunar";
       if (!ready.current || document.hidden || suspended) {
         last = 0;
@@ -811,7 +823,9 @@ export function useMission() {
               rate.current = canWarp(s) ? 20 : 1;
               log("Warp stepped down below 500 km.");
             }
-            if (rate.current > 1 && !coast(s, STEP * rate.current)) {
+            const stop=stopAt.current;
+            const interval=stop ? Math.min(STEP*rate.current,stop.time-s.t) : STEP*rate.current;
+            if (rate.current > 1 && !coast(s, interval)) {
               rate.current = 1;
               log("Warp ended before atmospheric entry.");
             } else if (rate.current >= 500 && !canHighWarp(s)) {
@@ -833,6 +847,16 @@ export function useMission() {
             paused.current = true;
             rate.current = 1;
             acc = 0;
+            break;
+          }
+          if (rate.current>1 && stopAt.current && s.t >= stopAt.current.time-1e-6) {
+            setNotice(stopAt.current.target==="Ap"?"Apoapsis reached.":"Periapsis reached.");
+            stopAt.current=null;
+            rate.current=1;
+            paused.current=true;
+            acc=0;
+            save();
+            refresh();
             break;
           }
           acc -= STEP;
@@ -1013,7 +1037,7 @@ export function useMission() {
     launchFromMoon,
     visitSite, finishCompletion,
     togglePause,
-    warp,
+    warp, warpTo,
     reset,
     restore,
     save,

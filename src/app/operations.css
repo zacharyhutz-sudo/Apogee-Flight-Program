@@ -26,3 +26,22 @@ dialog:has(.career){width:min(94vw,490px)}
 .design-preview b{display:block;color:var(--teal)}
 @media(max-height:475px){.mission-complete section>.patch{float:left;width:42px}.mission-complete section h1{font-size:24px}.flight-recap{margin:4px;padding:5px}.mission-complete section dl{margin:6px}.placement-bar .design-preview b{display:inline}.bay-history{left:4px;bottom:2px}}
 @media(prefers-reduced-motion:no-preference){.mission-complete .patch,.crew-reveal{animation:award .45s ease-out}@keyframes award{from{opacity:0;transform:scale(.7) rotate(-15deg)}70%{transform:scale(1.06)}}}
+.attitude{width:clamp(48px,18vw,88px);flex:none;filter:drop-shadow(0 3px 3px #0006);pointer-events:none}
+.stage-wait{font-size:14px;min-height:46px;padding-inline:4px}
+.stage-wait small{color:#c1d3e7}
+.preferences{margin:8px 0}
+.preferences button{flex:1;padding:4px;font-size:13px}
+.countdown{display:grid;gap:14px;text-align:center}
+.countdown strong{color:var(--amber);font:700 54px var(--mono)}
+.loss-link{position:absolute;bottom:calc(var(--b) + 64px);right:var(--r);color:var(--coral);z-index:4}
+.apsides,.burn-preview{display:flex;align-items:center;gap:8px;margin:10px 0}
+.apsides button{flex:1;flex-direction:column;padding:9px 3px;font-size:14px}
+.apsides button[data-picked=true]{outline:2px solid var(--amber)}
+.apsides span,.burn-preview{font:500 13px var(--mono);color:#a9e7df}
+.burn-preview svg{width:100px}
+.orbit-tools details{background:var(--panel-deep);margin:9px 0;padding:10px}
+.orbit-tools summary{cursor:pointer;color:var(--amber);padding:7px}
+.orbit-tools input{width:100%;accent-color:var(--amber)}
+.orbit-tools p{font-size:13px}
+@media(max-width:360px){.attitude{width:44px}.hud-bottom{gap:4px}.flight-actions:not(.actions-pad){max-width:154px}}
+@media(orientation:landscape) and (max-height:475px){.attitude{position:absolute;bottom:0;left:48%;width:56px}}
