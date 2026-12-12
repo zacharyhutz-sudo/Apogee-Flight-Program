@@ -1,3 +1,4 @@
+import { recordFlight } from "../sim/recorder";
 import {
   CONTRACTS,
   applyOfflineProgress,
@@ -220,7 +221,12 @@ export function useMission() {
 
   function change(fn: (s: Flight) => void, msg?: string) {
     if (!ready.current) return;
+    const launching = vessel.current.status === "pad";
     fn(vessel.current);
+    if (launching && vessel.current.status === "flying") {
+      mission.current.trace = [];
+      recordFlight(mission.current.trace, vessel.current);
+    }
     if (msg) log(msg);
     if (rate.current >= 500 && !canHighWarp(vessel.current)) rate.current = canMidWarp(vessel.current) ? 100 : canWarp(vessel.current) ? 20 : 1;
     if (rate.current >= 100 && !canMidWarp(vessel.current)) rate.current = canWarp(vessel.current) ? 20 : 1;
@@ -506,6 +512,7 @@ export function useMission() {
     if (vessel.current.completion) return;
     if (vessel.current.status !== "flying") return;
     paused.current = !paused.current;
+    if (paused.current) recordFlight(mission.current.trace ??= [], vessel.current, true);
     rate.current = 1;
     save();
     refresh();
@@ -910,6 +917,7 @@ export function useMission() {
           rate.current = 1;
           event = true;
         }
+        recordFlight(mission.current.trace ??= [], s, event);
         if (event || now - saveAt >= 1500) {
           save();
           saveAt = now;

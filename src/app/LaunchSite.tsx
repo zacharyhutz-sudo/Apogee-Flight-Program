@@ -1,3 +1,5 @@
+import { Academy, FlightReview } from "./FlightReview";
+import { BookOpen, Activity } from "lucide-react";
 import {Preferences} from "./Feedback";
 import {Patch} from "./Patch";
 import { RangeIcon } from "./RangeIcon";
@@ -155,7 +157,7 @@ export function LaunchSite({
   const credPct = Math.min(100, (100 * p.credits) / caps.credits);
 
   const [panel, P] = useState<
-    "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | null
+    "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "academy" | "review" | null
   >(null);
   const [zoom, setZoom] = useState(0);
   const [home, setHome] = useState(0);
@@ -753,6 +755,7 @@ export function LaunchSite({
         <Dialog
           tone={panel === "replace" ? "warning" : undefined}
           title={
+            panel === "academy" ? "Flight academy" : panel === "review" ? "Flight recorder" :
             panel === "resources" ? "Program resources" : panel === "more" ? "More" : panel === "store"
               ? "Store"
               : panel === "crew"
@@ -1118,9 +1121,13 @@ export function LaunchSite({
             <p><strong>{p.research.toLocaleString("en-US")} research data</strong> · Earned from contracts and spent on upgrades.</p>
             <button onClick={() => showPanel("store")}><Gem /> Nova Shards · Testing store</button>
           </div>}
+          {panel === "academy" && <Academy/>}
+          {panel === "review" && <FlightReview trace={m.mission.trace ?? []}/>}
           {panel === "more" && <>
             <Preferences/>
             <div className="menu-grid">
+              <button onClick={() => P("academy")}><BookOpen />Flight academy</button>
+              <button onClick={() => P("review")}><Activity />Recorder</button>
               <button onClick={() => showPanel("cloud")}><Cloud />Cloud save</button>
               <button onClick={() => showPanel("store")}><Store />Store</button>
               <button onClick={() => P("resources")}><Database />Resources</button>

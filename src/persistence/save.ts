@@ -1,3 +1,4 @@
+import { readTrace, type Sample } from "../sim/recorder.ts";
 import {
   CONTRACTS,
   FACILITIES,
@@ -92,6 +93,7 @@ export interface Snapshot {
   revision: number;
   view: "flight" | "map" | "site" | "workshop" | "lunar";
   flight: Flight;
+  trace?: Sample[];
   log: Entry[];
 }
 
@@ -102,6 +104,7 @@ export const fresh = (): Snapshot => ({
   revision: 0,
   view: "site",
   flight: initial(),
+  trace: [],
   log: [{ t: 0, text: "Pioneer 01 cleared for flight." }],
 });
 
@@ -394,6 +397,7 @@ export function validate(raw: unknown): Snapshot {
     flight: f,
     tutorial: readTutorial(raw.tutorial),
     view: raw.view === "lunar" && !program.lunar.unlocked ? "site" : raw.view as Snapshot["view"],
+    trace: readTrace(raw.trace),
     log: structuredClone(raw.log) as Entry[],
     revision: Number(raw.revision),
   };

@@ -1,3 +1,4 @@
+import { Academy, FlightReview, clock } from "./FlightReview";
 import {Countdown, Preferences, useFlightFeedback, wantsCountdown} from "./Feedback";
 import {Attitude, OrbitTools} from "./Instruments";
 import { ownedBases, type BaseDestination } from "./BaseNavigator";
@@ -70,11 +71,6 @@ import { useMission } from "./useMission";
 import "./interface.css";
 import "./range.css";
 import "./operations.css";
-
-const clock = (t: number) =>
-  [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
 
 const distance = (n: number) =>
   Number.isFinite(n)
@@ -884,6 +880,7 @@ export default function App() {
               log: "Event log",
               "sounding-report": "Sounding report",
               warp: "Time warp",
+              academy: "Flight academy",
               guide: "Flight guide",
               data: "Mission data",
               stage: "Separate booster?",
@@ -928,6 +925,7 @@ export default function App() {
                 {[
                   [Flag, "Flight plan", "plan"],
                   [List, "Event log", "log"],
+                  [BookOpen, "Flight academy", "academy"],
                   [BookOpen, "Flight guide", "guide"],
                   [Database, "Mission data", "data"],
                 ].map(([Icon, label, key]) => {
@@ -993,6 +991,8 @@ export default function App() {
           {dialog === "sounding-report" && soundingReport && (
             <SoundingReport report={soundingReport} />
           )}
+          {dialog === "academy" && <Academy/>}
+          {(dialog === "log" || dialog === "loss") && <FlightReview trace={m.mission.trace ?? []}/>}
           {dialog === "log" && (
             <ul className="events">
               {[...m.mission.log].reverse().map((e, i) => (

@@ -1,0 +1,27 @@
+.review {
+  display:grid; gap:8px; padding:12px; margin-block:10px;
+  background:var(--panel-deep); border:1px solid #36526b; border-radius:8px;
+  color:var(--ink-muted); font-size:15px;
+}
+.review header,.review>div,.review article {
+  display:flex; gap:6px; align-items:center; justify-content:space-between;
+}
+.review header {
+  font:500 12px var(--mono); color:var(--amber);
+}
+.review b {color:var(--ink)}
+.review svg {display:block; width:100%}
+.review input {width:100%; min-width:0; height:40px; margin:0; accent-color:var(--amber)}
+.review output {display:block;text-align:center; font:500 13px var(--mono); color:var(--teal)}
+.review>div button {flex:1; min-width:0; padding:0 3px; min-height:44px}
+.academy button[aria-pressed=true] {background:var(--teal); color:var(--panel-deep)}
+.academy article {justify-content:space-evenly; text-align:center; font:500 14px/1.6 var(--mono)}
+.academy article svg {width:clamp(80px,24vh,128px);height:auto}
+.academy p {margin:0;line-height:1.4}
+.academy output {color:var(--amber);margin-top:4px}
+.academy output[data-ok=true] {color:var(--mint)}
+@media (max-height:500px) and (min-width:600px) {
+ dialog:has(.academy) {width:min(94vw,680px)}
+ .academy {grid-template-columns:1fr 1fr; align-items:center}
+ .academy article {grid-column:2;grid-row:2/4}
+}
