@@ -410,7 +410,10 @@ export function FlightScene({
       r: i % 5 === 0 ? 1.4 : 0.9,
     }));
 
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
     class Range extends Phaser.Scene {
+      lastStage = -1;
+      separationTime = -1;
       bg!: Phaser.GameObjects.Graphics;
       world!: Phaser.GameObjects.Graphics;
       skyline!: Phaser.GameObjects.Image;
@@ -786,6 +789,18 @@ export function FlightScene({
         // 6. Exhaust plumes
         const flame = this.flame;
         flame.clear();
+        if(this.lastStage===0 && s.stage===1) this.separationTime=s.t;
+        if(s.stage===0)this.separationTime=-1;
+        this.lastStage=s.stage;
+        const age=s.t-this.separationTime;
+        if(!reduceMotion.matches && this.separationTime>=0 && age>=0 && age<.7 && spriteVisible){
+          for(let i=0;i<18;i++){
+            const angle=i*2.4;
+            const r=(6+age*(25+i%5*9))*shipScale;
+            flame.fillStyle(i%2?0xffde9c:0xd4dfea,(1-age/.7)*.85)
+              .fillRect(cx+Math.sin(angle)*r,cy+Math.cos(angle)*r,2*shipScale,2*shipScale);
+          }
+        }
         if (burning(s) && spriteVisible) {
           const phase = Math.floor(s.t * 14);
           const pulse = Math.sin(phase * 2.3);
@@ -814,6 +829,16 @@ export function FlightScene({
             ], true);
           }
           if (alt < 120 && padVisible) {
+            if(!reduceMotion.matches && s.t<3){
+              const k=Math.min(1,s.t/1.5);
+              flame.fillStyle(0xffb658,(1-s.t/3)*.4).fillEllipse(padScreen.x,padScreen.y,(44+144*k)*shipScale,20*shipScale);
+              for(let i=0;i<24;i++){
+                const f=(s.t*.9+i*.27)%1;
+                const d=(i%2?1:-1)*f*95*k;
+                flame.fillStyle(i%3?0xc7c3bf:0x9897a2,(1-f)*.72)
+                  .fillRect(padScreen.x+d*shipScale,padScreen.y-(4+f*21)*shipScale,(6+14*f)*shipScale,(6+13*f)*shipScale);
+              }
+            }
             for (let i = 0; i < 16; i++) {
               const k = (s.t * 0.85 + i * 0.37) % 1;
               const dir = i % 2 ? 1 : -1;

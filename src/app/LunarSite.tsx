@@ -24,6 +24,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
   const c = m.mission.program.lunar;
   const power = lunarPowerBalance(c);
   const caps = lunarCaps(c);
+  const [grid, setGrid]=useState(false);
   const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | null>(null);
   const [selected, setSelected] = useState<LunarKind>();
   const [placement, setPlacement] = useState<{ kind: LunarKind; tile: LunarTile; from?: LunarTile }>();
@@ -107,7 +108,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
   </button>;
 
   return <main className="game lunar-game" aria-label="Lunar Outpost">
-    <LunarScene colony={c} selected={placement?.tile ?? installed?.tile} placing={placement?.kind}
+    <LunarScene grid={grid && !placement} colony={c} selected={placement?.tile ?? installed?.tile} placing={placement?.kind}
       badges={badges} onTile={chooseTile} />
     <div className="site-vignette" />
     <div className="site-hud lunar-hud">
@@ -196,6 +197,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
       {message && <div className="moon-feedback" role="status">{message}
         <button aria-label="Dismiss message" onClick={() => setMessage("")}><X size={14}/></button>
       </div>}
+      {grid && !placement && !selected && <button className="grid-close" onClick={()=>setGrid(false)}><Zap/> Power grid <X/></button>}
       <footer className="site-dock lunar-dock">
         <button className="secondary" onClick={() => setModal("facilities")}><Building2 />Build</button>
         <button className="primary" onClick={() => launchIssue ? inspect("refuel") : launch()}
@@ -217,6 +219,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     </Dialog>}
     {modal === "power" && <Dialog title="Lunar power" close={() => setModal(null)}>
       <div className="moon-power-sheet">
+        <button aria-pressed={grid} onClick={()=>{setGrid(!grid);setModal(null)}}><Zap/>{grid?"Hide":"Show"} power overlay</button>
         <p>{power.produced} generated · {power.consumed} used · {signed(power.net)} net</p>
         <ul>{c.buildings.map(b => <li key={b.kind}>
           <button onClick={() => { setPlacement(undefined); inspect(b.kind); }}>

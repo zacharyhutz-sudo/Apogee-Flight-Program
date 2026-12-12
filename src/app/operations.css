@@ -45,3 +45,17 @@ dialog:has(.career){width:min(94vw,490px)}
 .orbit-tools p{font-size:13px}
 @media(max-width:360px){.attitude{width:44px}.hud-bottom{gap:4px}.flight-actions:not(.actions-pad){max-width:154px}}
 @media(orientation:landscape) and (max-height:475px){.attitude{position:absolute;bottom:0;left:48%;width:56px}}
+.pilot-avatar{width:48px;height:52px;position:relative;clip-path:polygon(20% 0,80% 0,80% 8%,94% 8%,94% 26%,100% 26%,100% 74%,86% 74%,86% 88%,74% 88%,74% 100%,26% 100%,26% 88%,14% 88%,14% 74%,0 74%,0 26%,6% 26%,6% 8%,20% 8%);box-shadow:inset 4px 5px #ffffff45,inset -5px -9px #0b1a3266}
+.pilot-visor{width:34px;height:21px;border:3px solid #0d1824;box-shadow:inset -5px -6px #08112966,inset 5px 3px #fff7}
+.pilot-detail{font-size:12px;color:#bcd4e8;margin:4px 0}
+.duty-preview{background:#0c1727;padding:10px;margin-block:8px;font-size:14px}
+.duty-preview button{margin-right:6px;font-size:13px}
+.pilot-duty-actions button,.crew-filters button{min-height:44px}
+.moon-canvas{background:radial-gradient(#d7eafe88 .7px,transparent 1px) 0 0/79px 97px,radial-gradient(#cfdae775 .7px,transparent 1px) 12px 31px/137px 71px,radial-gradient(ellipse at 50% 52%,#3a4865,#101931 56%,#060d20)}
+.earthrise{position:absolute;left:69%;top:18%;width:clamp(40px,8vmin,84px);aspect-ratio:1;border-radius:50%;box-shadow:inset -14px -7px 8px #020b21dd,0 0 19px #5cc9fb55;border:1px solid #8be0ff;background:radial-gradient(ellipse at 30% 25%,#72bba4 15%,transparent 16%),radial-gradient(ellipse at 45% 58%,#5eae94 16%,transparent 17%),linear-gradient(165deg,#9ed9fa,#236393 60%,#101f4b);pointer-events:none}
+.power-lines{position:absolute;left:-300px;top:-40px}
+.lunar-rover{position:absolute;left:-102px;top:72px;background:#d2d4d8;width:12px;height:6px;border-block:1px solid #788198;box-shadow:0 2px #0c1523,4px -3px #b49254}
+.lunar-rover:after{content:"";position:absolute;left:1px;top:5px;width:3px;height:4px;background:#0e1423;box-shadow:7px 0 #0e1423}
+.grid-reading{position:absolute;translate:-50% -50%;font:500 13px var(--mono);border:1px solid currentColor;background:#0b1523;padding:3px 6px}
+.grid-close{position:absolute;right:0;bottom:72px;font-size:13px}
+@media(prefers-reduced-motion:no-preference){.lunar-rover{animation:rover 16s linear infinite alternate}@keyframes rover{to{transform:translate(166px,83px)}}.countdown strong{animation:award .3s ease-out}}

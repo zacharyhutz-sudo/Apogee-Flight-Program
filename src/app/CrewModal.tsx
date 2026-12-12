@@ -38,6 +38,7 @@ const DUTY_LABELS: Array<{ id: DutyStation; label: string; effect: string }> = [
 export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMission> }) {
   const p = m.mission.program;
   const crew = ensureCrew(p);
+  const [assignment,previewDuty]=useState<{id:string;station:DutyStation}|null>(null);
   const [filter, setFilter] = useState<"all" | "ready" | "stranded" | "high">("all");
   const [lastPull, setLastPull] = useState<PullResult | null>(null);
   const [notice, setNotice] = useState("");
@@ -204,6 +205,9 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
               ? 100
               : Math.min(100, Math.round(((owned.xp - curFloor) / Math.max(1, nextReq - curFloor)) * 100));
           const fee = pilotRecoveryFee(owned.id);
+          const posting = assignment?.id===owned.id ? DUTY_LABELS.find(d=>d.id===assignment.station):undefined;
+          const replaced = posting && crew.pilots.find(other=>other.duty===posting.id && other.status==="ready");
+          const bonus = posting && crewDutyBonus({...crew,pilots:[{...owned,duty:posting.id}]},posting.id);
 
           return (
             <article className={"pilot-card rarity-" + def.rarity} key={owned.id}>
@@ -241,6 +245,7 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
                     </span>
                     <span>{owned.missionsFlown} flights</span>
                   </div>
+                  <div className="pilot-detail">{def.role} · {owned.level===MAX_PILOT_LEVEL?"Max level":(nextReq-owned.xp)+" XP to next level"}</div>
                   <div className="pilot-xp-bar" aria-label={`Level ${owned.level} XP`}>
                     <i style={{ width: `${xpPct}%`, background: meta.color }} />
                   </div>
@@ -278,6 +283,12 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
                 </div>
               )}
 
+              {posting && owned.status==="ready" && <div className="duty-preview">
+                <strong>{posting.label} · {posting.effect} {Math.round((bonus??0)*100)}%</strong>
+                <p>{replaced ? "Replaces "+PILOT_BY_ID[replaced.id].callsign+". " : ""}{owned.duty?"Leaves "+DUTY_LABELS.find(d=>d.id===owned.duty)?.label+".":""}</p>
+                <button className="primary" onClick={()=>{handleDuty(owned.id,posting.id);previewDuty(null)}}>Assign {def.callsign}</button>
+                <button onClick={()=>previewDuty(null)}>Cancel</button>
+              </div>}
               {owned.status === "ready" && (
                 <div className="pilot-duty-actions">
                   {DUTY_LABELS.map((st) => {
@@ -287,7 +298,8 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
                         key={st.id}
                         type="button"
                         className={active ? "active" : ""}
-                        onClick={() => handleDuty(owned.id, active ? undefined : st.id)}
+                        aria-pressed={active}
+                        onClick={() => {if(active){handleDuty(owned.id);previewDuty(null)}else previewDuty({id:owned.id,station:st.id})}}
                       >
                         {st.id === "foundry" ? "Foundry" : st.id === "lab" ? "Lab" : "Office"}
                       </button>

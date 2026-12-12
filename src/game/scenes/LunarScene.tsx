@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import {
-  LUNAR_KINDS, LUNAR_SIZE, lunarTerrain, lunarPlacement, sameLunarTile,
+  lunarDraw, LUNAR_KINDS, LUNAR_SIZE, lunarTerrain, lunarPlacement, sameLunarTile,
   type LunarColony, type LunarKind, type LunarTile,
 } from "../../program/lunar";
 import { isometricViewport, project } from "./isometricViewport";
@@ -8,6 +8,7 @@ import { isometricViewport, project } from "./isometricViewport";
 type Badge = { label: string; color: string; collect: () => void };
 
 interface Props {
+  grid:boolean;
   colony: LunarColony;
   selected?: LunarTile;
   placing?: LunarKind;
@@ -74,6 +75,7 @@ export function LunarScene(props: Props) {
     .sort((a, b) => a.tile.x + a.tile.y - b.tile.x - b.tile.y);
 
   return <div className="moon-canvas" role="img" aria-label="Isometric Moon base" ref={host}>
+    <div className="earthrise" aria-hidden="true"/>
     <div className="moon-board" ref={board} aria-hidden="true">
       {tiles.map(tile => <div key={`${tile.x},${tile.y}`} className="moon-sprite" style={sprite(terrainIndex(tile), tile)} />)}
       {tiles.map(tile => {
@@ -84,12 +86,25 @@ export function LunarScene(props: Props) {
         return <div key={`${tile.x},${tile.y}`} style={{ left: at.x - 32, top: at.y - 16 }}
           className={`moon-tile${selected ? " selected" : ""}${invalid ? " invalid" : ""}`} />;
       })}
+      {buildings.length>1 && <svg className="power-lines" width="600" height="330" viewBox="-300 -40 600 330">
+        {buildings.map(b=>{
+          const hub=buildings.find(v=>v.kind==="hub");
+          if (!hub || b===hub)return null;
+          const a=project(hub.tile.x,hub.tile.y), z=project(b.tile.x,b.tile.y), knee=project(hub.tile.x,b.tile.y);
+          return <path key={b.kind} d={`M${a.x} ${a.y}L${knee.x} ${knee.y}L${z.x} ${z.y}`} stroke={props.grid?(b.standby?"#ff9977":"#75fcff"):"#232b41"} strokeWidth={props.grid?2:1} fill="none" strokeDasharray={b.standby?"4 3":undefined}/>;
+        })}
+      </svg>}
+      <div className="lunar-rover"/>
       {buildings.map(b => <div key={b.kind} className={`moon-sprite${b.standby ? " standby" : ""}`}
         style={sprite(8 + LUNAR_KINDS.indexOf(b.kind), b.tile)} />)}
       {props.placing && props.selected && <div className="moon-sprite ghost"
         style={sprite(8 + LUNAR_KINDS.indexOf(props.placing), props.selected)} />}
       {!props.placing && buildings.map(b => {
         const at = project(b.tile.x, b.tile.y);
+        if(props.grid){
+          const draw=lunarDraw(b);
+          return <span key={b.kind} className="grid-reading" style={{left:at.x,top:at.y-41,color:b.standby?"#ff9b88":draw>0?"#80eed1":"#ffdb92"}}>{b.standby?"Off":(draw>0?"+":"")+draw}</span>
+        }
         const badge = props.badges[b.kind];
         if (!badge && !b.standby) return null;
         const y = at.y - 43;
