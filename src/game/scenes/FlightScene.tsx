@@ -1,3 +1,4 @@
+import { createSky } from "./flightSky";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { boundary, type Camera } from "../flightCamera";
 import Phaser from "phaser";
@@ -403,20 +404,12 @@ export function FlightScene({
       reset() { targetLogZoom = 0; manual = false; },
     };
 
-    const stars = Array.from({ length: 90 }, (_, i) => ({
-      u: ((i * 73 + 19) % 1000) / 1000,
-      v: ((i * 197 + 41) % 1000) / 1000,
-      a: 0.28 + ((i * 31) % 70) / 100,
-      r: i % 5 === 0 ? 1.4 : 0.9,
-    }));
-
-    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
     class Range extends Phaser.Scene {
       lastStage = -1;
       separationTime = -1;
-      bg!: Phaser.GameObjects.Graphics;
+      sky!: ReturnType<typeof createSky>;
       world!: Phaser.GameObjects.Graphics;
-      skyline!: Phaser.GameObjects.Image;
+      glow!: Phaser.GameObjects.Image;
       hills!: Phaser.GameObjects.Image;
       padSurface!: Phaser.GameObjects.Graphics;
       canopy!: Phaser.GameObjects.Image;
@@ -430,7 +423,7 @@ export function FlightScene({
       marker!: Phaser.GameObjects.Graphics;
 
       preload() {
-        for (const key of ["tower", "vehicle", "upper", "canopy", "dusk", "range"])
+        for (const key of ["tower", "vehicle", "upper", "canopy", "dusk", "range", "space"])
           this.load.image(
             key,
             import.meta.env.BASE_URL + "art/" + key + ".png",
@@ -438,8 +431,7 @@ export function FlightScene({
       }
 
       create() {
-        this.bg = this.add.graphics();
-        this.skyline = this.add.image(0, 0, "dusk").setOrigin(0.5, 1);
+        this.sky = createSky(this);
         this.world = this.add.graphics();
         this.hills = this.add.image(0, 0, "range").setOrigin(0.5, 237 / 260);
         this.padSurface = this.add.graphics();
@@ -452,6 +444,7 @@ export function FlightScene({
             .setVisible(false);
           this.debrisSprites.push(d);
         }
+        this.glow = this.add.image(0, 0, "sunlight").setVisible(false);
         this.flame = this.add.graphics();
         this.customGfx = this.add.graphics();
         this.ship = this.add.image(0, 0, "vehicle").setOrigin(0.5, 1);
@@ -496,7 +489,8 @@ export function FlightScene({
         const sinU = Math.sin(upAngle);
 
         const cx = Math.round(w * 0.5);
-        const cy = Math.round(h * (s.status === "pad" ? 0.62 : 0.54));
+        const lift = s.status === "pad" ? 0 : reduced.matches ? 1 : clamp(s.t / 2.4, 0, 1);
+        const cy = Math.round(h * (.62 - .08 * lift * lift * (3 - 2 * lift)));
         const basePpm = Math.min(w, h) / 215;
         const ppm = basePpm * zoom;
 
@@ -513,25 +507,6 @@ export function FlightScene({
 
         // 1. Sky / Space background
         const atmoFrac = bp.AIR > 0 ? clamp(1 - alt / bp.AIR, 0, 1) : 0;
-        const bg = this.bg;
-        bg.clear();
-        const skyR = Math.round(13 + 38 * atmoFrac * atmoFrac);
-        const skyG = Math.round(23 + 66 * atmoFrac);
-        const skyB = Math.round(34 + 92 * atmoFrac);
-        const skyColor = (skyR << 16) | (skyG << 8) | skyB;
-        bg.fillStyle(skyColor, 1).fillRect(0, 0, w, h);
-
-        const starAlpha = clamp(1 - atmoFrac * 1.15, 0, 1);
-        if (starAlpha > 0.02) {
-          for (const st of stars) {
-            bg.fillStyle(0xeaf2f6, st.a * starAlpha).fillCircle(
-              st.u * w,
-              st.v * h,
-              st.r,
-            );
-          }
-        }
-
         // 2. Physical curved planet / Moon horizon (always level at bottom of screen)
         const g = this.world;
         g.clear();
@@ -628,7 +603,8 @@ export function FlightScene({
         const horizon = cy + Math.min(h, alt * ppm * 0.16);
         const artScale = Math.max((w + 100) / 600, h / 255);
         const sceneryX = cx + clamp((padScreen.x - cx) * 0.08, -45, 45);
-        this.skyline
+        this.sky.paint(w, h, atmoFrac, alt, isMoon, upAngle, reduced.matches, sceneryAlpha);
+        this.sky.dusk
           .setPosition(sceneryX, horizon)
           .setScale(artScale)
           .setVisible(sceneryAlpha > 0)
@@ -789,11 +765,12 @@ export function FlightScene({
         // 6. Exhaust plumes
         const flame = this.flame;
         flame.clear();
+        this.glow.setVisible(false);
         if(this.lastStage===0 && s.stage===1) this.separationTime=s.t;
         if(s.stage===0)this.separationTime=-1;
         this.lastStage=s.stage;
         const age=s.t-this.separationTime;
-        if(!reduceMotion.matches && this.separationTime>=0 && age>=0 && age<.7 && spriteVisible){
+        if(!reduced.matches && this.separationTime>=0 && age>=0 && age<.7 && spriteVisible){
           for(let i=0;i<18;i++){
             const angle=i*2.4;
             const r=(6+age*(25+i%5*9))*shipScale;
@@ -803,9 +780,14 @@ export function FlightScene({
         }
         if (burning(s) && spriteVisible) {
           const phase = Math.floor(s.t * 14);
-          const pulse = Math.sin(phase * 2.3);
+          const pulse = reduced.matches ? 0 : Math.sin(phase * 2.3);
           const cosA = Math.cos(shipAngle);
           const sinA = Math.sin(shipAngle);
+          const power = .35 + .65 * s.throttle;
+          const glowSize = shipScale * (68 + 52 * power);
+          this.glow.setVisible(true).setDisplaySize(glowSize,glowSize)
+            .setPosition(cx - sinA*shipScale*10, cy + cosA*shipScale*10)
+            .setAlpha((.55 + .06*pulse)*power);
           for (const anchor of plumeAnchors) {
             const fx = cx + anchor.lx * cosA - anchor.ly * sinA;
             const fy = cy + anchor.lx * sinA + anchor.ly * cosA;
@@ -815,6 +797,11 @@ export function FlightScene({
               x: fx + cosA * across * sc - sinA * along * length,
               y: fy + sinA * across * sc + cosA * along * length,
             });
+            const spread = 6 + 6 * (1-atmoFrac);
+            flame.fillStyle(isMoon || atmoFrac < .1 ? 0x79caff : 0xff9f57, .22).fillPoints([
+              plumePoint(-4, 0), plumePoint(-spread, .42), plumePoint(0, 1.34),
+              plumePoint(spread, .42), plumePoint(4, 0),
+            ], true);
             flame.fillStyle(0xba5d41, 0.92).fillPoints([
               plumePoint(-4.6, 0), plumePoint(-4.1, 0.36), plumePoint(-2.7, 0.76),
               plumePoint(-1.8, 0.56), plumePoint(pulse, 1.1), plumePoint(1.8, 0.70),
@@ -829,7 +816,7 @@ export function FlightScene({
             ], true);
           }
           if (alt < 120 && padVisible) {
-            if(!reduceMotion.matches && s.t<3){
+            if(!reduced.matches && s.t<3){
               const k=Math.min(1,s.t/1.5);
               flame.fillStyle(0xffb658,(1-s.t/3)*.4).fillEllipse(padScreen.x,padScreen.y,(44+144*k)*shipScale,20*shipScale);
               for(let i=0;i<24;i++){
@@ -840,7 +827,7 @@ export function FlightScene({
               }
             }
             for (let i = 0; i < 16; i++) {
-              const k = (s.t * 0.85 + i * 0.37) % 1;
+              const k = ((reduced.matches ? 0 : s.t * 0.85) + i * 0.37) % 1;
               const dir = i % 2 ? 1 : -1;
               flame
                 .fillStyle(i % 3 ? 0xc8c2b6 : 0x7f8b92, (1 - k) * 0.75)

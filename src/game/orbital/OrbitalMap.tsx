@@ -242,6 +242,16 @@ export function OrbitalMap({
         onLostPointerCapture={e => { if (e.target === e.currentTarget) cancelDrag(e); }}
       >
         <defs>
+          <radialGradient id="airglow">
+            <stop offset=".9" stopColor="#8df5ff" stopOpacity=".95"/>
+            <stop offset=".94" stopColor="#49b1e5" stopOpacity=".48"/>
+            <stop offset="1" stopColor="#28699e" stopOpacity=".08"/>
+          </radialGradient>
+          <linearGradient id="sunward" x1="0" x2=".75" y1="0" y2=".55">
+            <stop stopColor="#fff6da"/>
+            <stop offset=".48" stopColor="#b6efff" stopOpacity=".4"/>
+            <stop offset=".85" stopColor="#9bd6ff" stopOpacity="0"/>
+          </linearGradient>
           <radialGradient id="world" cx=".35" cy=".25" r=".9">
             <stop stopColor={isMoon ? "#8d96a0" : "#335e6a"} />
             <stop offset=".6" stopColor={isMoon ? "#646d77" : "#203e50"} />
@@ -283,8 +293,8 @@ export function OrbitalMap({
             cx={ox}
             cy={oy}
             r={(bp.R + bp.AIR) * scale}
-            fill="#406777"
-            stroke="#486877"
+            fill="url(#airglow)"
+            stroke="#315373"
             strokeWidth=".6"
           />
         )}
@@ -298,13 +308,19 @@ export function OrbitalMap({
         />
         <g clipPath="url(#earth)">
           <g transform={`translate(${ox} ${oy}) scale(${D*zoom/100})`}>
-            {isMoon? [[-31,-45,19],[38,22,28],[-65,27,14],[34,-37,9],[-20,78,12]].map(([x,y,r])=><circle key={x} cx={x} cy={y} r={r} stroke="#b6c4d1" strokeWidth="2" fill="#435164"/>):
+            {isMoon? [[-31,-45,19],[38,22,28],[-65,27,14],[34,-37,9],[-20,78,12]].map(([x,y,r])=><g key={x}>
+                <circle cx={x} cy={y} r={r} fill="#abb7c2"/>
+                <circle cx={x-1} cy={y-2} r={r*.96} fill="#364456"/>
+                <ellipse cx={x+r*.16} cy={y+r*.12} rx={r*.72} ry={r*.66} fill="#5a6776"/>
+              </g>):
               <>
                 <path fill="#478c81" d="M-99-48-70-76-45-78-30-66-8-65-24-41-36-37-40-17-59-14-54-2-37 3-20 14-29 38-49 61-51 81-62 60-60 33-75 19-70-3-94-22Z M5-54 24-75 71-64 99-36 82 1 70-7 54 17 36-8 23-13 40 8 20 52 8 42 0 13-13-3 1-28 21-29 17-40Z M55 44 81 34 86 64 68 72 48 58Z"/>
                 <path fill="#c8edf1" opacity=".74" d="M-71-84-34-77-26-65-11-70 0-90 35-77 67-82V-112H-71Z M-59 87-23 79-3 86 30 81 58 92V108H-59Z"/>
                 <path d="M-84-42Q-32-18-9-37M26-42Q58-55 84-37M-12 50Q10 42 48 53M-95 24Q-61 13-42 27" fill="none" stroke="#d7f5ff" opacity=".33" strokeWidth="5"/>
               </>}
             <circle r="100" fill="url(#twilight)"/>
+            <circle r="98.5" fill="none" stroke="url(#sunward)" strokeWidth="3"/>
+            <circle r="95" fill="none" stroke="url(#sunward)" strokeWidth="5" opacity=".26"/>
           </g>
         </g>
         <g
