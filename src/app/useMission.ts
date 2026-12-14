@@ -36,7 +36,7 @@ import {
   type Sortie,
 } from "../program/program";
 import type { RocketBlueprint } from "../program/workshop";
-import { buildOrUpgradeLunar, collectLunar, lunarLaunchIssue, moveLunar, setLunarStandby, type LunarKind, type LunarTile } from "../program/lunar";
+import { buildOrUpgradeLunar, collectLunar, collectAllLunar, lunarLaunchIssue, moveLunar, setLunarStandby, type LunarKind, type LunarTile } from "../program/lunar";
 import { useEffect, useRef, useState } from "react";
 import {
   STEP,
@@ -636,10 +636,10 @@ export function useMission() {
     });
   }
 
-  function collectLunarFacility(kind: LunarKind) {
+  function collectLunarFacility(kind: LunarKind | "all") {
     if (!ready.current) return "";
     const p = mission.current.program;
-    const res = collectLunar(p.lunar, kind);
+    const res = kind === "all" ? collectAllLunar(p.lunar) : collectLunar(p.lunar, kind);
     if (res.researchGained > 0) p.research += res.researchGained;
     if (res.text) {
       save();

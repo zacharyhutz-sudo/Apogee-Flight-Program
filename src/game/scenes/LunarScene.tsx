@@ -1,3 +1,4 @@
+import { LunarTerrain, servicePath } from "./LunarDetails";
 import { useEffect, useRef } from "react";
 import {
   lunarDraw, LUNAR_KINDS, LUNAR_SIZE, lunarTerrain, lunarPlacement, sameLunarTile,
@@ -9,6 +10,7 @@ type Badge = { label: string; color: string; collect: () => void };
 
 interface Props {
   grid:boolean;
+  powered:boolean;
   colony: LunarColony;
   selected?: LunarTile;
   placing?: LunarKind;
@@ -44,6 +46,14 @@ export function LunarScene(props: Props) {
     const camera = isometricViewport(host.current!, (tile, art, scale) => {
       const current = latest.current;
       if (!current.placing) {
+        if (current.grid) {
+          const meter = current.colony.buildings.find(b=>{
+            if (!b.tile) return false;
+            const p = project(b.tile.x,b.tile.y);
+            return Math.abs(art.x-p.x)<20 && Math.abs(art.y-p.y+41)<14;
+          });
+          if (meter?.tile) { current.onTile(meter.tile); return; }
+        }
         const elements = board.current!.querySelectorAll<HTMLElement>("[data-collect-kind]");
         const hit = Array.from(elements).find(el => {
           const x = Number(el.dataset.x), y = Number(el.dataset.y);
@@ -74,10 +84,19 @@ export function LunarScene(props: Props) {
   const buildings = props.colony.buildings.flatMap(b => b.tile ? [{ ...b, tile: b.tile }] : [])
     .sort((a, b) => a.tile.x + a.tile.y - b.tile.x - b.tile.y);
 
+  const hub = buildings.find(b=>b.kind==="hub");
+  const destination = buildings.find(b=>b.kind==="extractor") ?? buildings.find(b=>b.kind==="solar");
   return <div className="moon-canvas" role="img" aria-label="Isometric Moon base" ref={host}>
+    <div className="lunar-stars" style={{backgroundImage:"url("+import.meta.env.BASE_URL+"art/space.png)"}}/>
     <div className="earthrise" aria-hidden="true"/>
     <div className="moon-board" ref={board} aria-hidden="true">
       {tiles.map(tile => <div key={`${tile.x},${tile.y}`} className="moon-sprite" style={sprite(terrainIndex(tile), tile)} />)}
+      <LunarTerrain/>
+      <div className="solar-wash"/>
+      {buildings.map(b=>{
+        const p=project(b.tile.x,b.tile.y);
+        return <div key={b.kind} className="lunar-shadow" style={{left:p.x,top:p.y}}/>;
+      })}
       {tiles.map(tile => {
         const selected = sameLunarTile(tile, props.selected);
         const invalid = props.placing && lunarPlacement(props.colony, props.placing, tile);
@@ -88,15 +107,22 @@ export function LunarScene(props: Props) {
       })}
       {buildings.length>1 && <svg className="power-lines" width="600" height="330" viewBox="-300 -40 600 330">
         {buildings.map(b=>{
-          const hub=buildings.find(v=>v.kind==="hub");
-          if (!hub || b===hub)return null;
-          const a=project(hub.tile.x,hub.tile.y), z=project(b.tile.x,b.tile.y), knee=project(hub.tile.x,b.tile.y);
-          return <path key={b.kind} d={`M${a.x} ${a.y}L${knee.x} ${knee.y}L${z.x} ${z.y}`} stroke={props.grid?(b.standby?"#ff9977":"#75fcff"):"#232b41"} strokeWidth={props.grid?2:1} fill="none" strokeDasharray={b.standby?"4 3":undefined}/>;
+          if (!hub || b===hub) return null;
+          const route = servicePath(hub.tile,b.tile);
+          return <g key={b.kind} fill="none">
+            <path d={route} stroke="#323747" strokeWidth="5"/>
+            <path d={route} stroke={props.grid?(b.standby?"#ff9977":"#75fcff"):"#9497ad"}
+              strokeWidth="2" strokeDasharray={b.standby?"4 3":undefined}/>
+            {props.grid && props.powered && !b.standby && <path className="grid-flow" style={{animationDirection:b.kind==="solar"?"reverse":"normal"}} d={route} stroke="white" strokeWidth="2" strokeDasharray="4 18"/>}
+          </g>;
         })}
       </svg>}
-      <div className="lunar-rover"/>
-      {buildings.map(b => <div key={b.kind} className={`moon-sprite${b.standby ? " standby" : ""}`}
-        style={sprite(8 + LUNAR_KINDS.indexOf(b.kind), b.tile)} />)}
+      {hub && destination && !props.placing && <div className="lunar-rover"
+        style={{offsetPath:`path("${servicePath(hub.tile,destination.tile)}")`,offsetRotate:"0deg"}}/>}
+      {buildings.map(b => <div key={b.kind} className={`moon-sprite facility-${b.kind}${b.standby ? " standby" : ""}`}
+        style={sprite(8 + LUNAR_KINDS.indexOf(b.kind), b.tile)}>
+          {!b.standby && (props.powered || b.kind==="solar") && <i className="facility-light"/>}
+      </div>)}
       {props.placing && props.selected && <div className="moon-sprite ghost"
         style={sprite(8 + LUNAR_KINDS.indexOf(props.placing), props.selected)} />}
       {!props.placing && buildings.map(b => {

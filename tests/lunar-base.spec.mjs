@@ -154,3 +154,33 @@ test("the first lunar touchdown offers a direct visit to the starter outpost", a
   expect(save.program.lunar.buildings.map(b => b.kind)).toEqual(["hub", "solar"]);
   await expect(page.getByRole("button", { name: "Switch base · Moon" })).toBeVisible();
 });
+
+test("production, bulk collection, grid inspection and standby survive reload",async ({page})=>{
+  await seed(page,save=>{
+    save.view="lunar";
+    const c=save.program.lunar;
+    unlockLunarColony(c);
+    c.buildings=[{kind:"hub",level:2},{kind:"solar",level:2},{kind:"extractor",level:1},{kind:"science",level:1}];
+    c.hoppers={ore:7,ice:5,propellant:0,research:4};
+  });
+  const button=name=>page.getByRole("button",{name,exact:true});
+  await button("Water Ice production").click();
+  const panel=page.getByRole("dialog",{name:"Lunar production"});
+  await expect(panel).toContainText("+80/h");
+  await expect(panel).toContainText("Full in");
+  await panel.getByRole("button",{name:"Collect all"}).click();
+  await expect(button("Collect all")).toBeDisabled();
+  await button("Power balance +26").click();
+  await button("Pause Lunar Science Outpost").click();
+  await button("Show power overlay").click();
+  const badge=page.locator(".grid-reading").filter({hasText:"Off"});
+  const rect=await badge.boundingBox();
+  await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+  await expect(button("Power on")).toBeVisible();
+  await page.reload();
+  await expect(button("Power balance +41")).toBeVisible();
+  const p=(await liveSave(page)).program;
+  expect(p.research).toBe(4);
+  expect(p.lunar.exoticOre).toBe(87);
+  expect(p.lunar.waterIce).toBe(65);
+});

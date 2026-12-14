@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildOrUpgradeLunar, collectLunar, initialLunarColony, lunarLaunchIssue,
+  buildOrUpgradeLunar, collectAllLunar, lunarProduction, collectLunar, initialLunarColony, lunarLaunchIssue,
   lunarNeedsSurvey, lunarPowerBalance, lunarRecoveryLoad, lunarUpgradePreview,
   moveLunar, setLunarStandby, tickLunarColony, unlockLunarColony,
 } from "../src/program/lunar.ts";
@@ -115,4 +115,27 @@ test("offline catchup and the live clock award the same ore once", () => {
   const offline = applyOfflineProgress(save.program, 3_601_000);
   assert.deepEqual(offline.state.lunar, live);
   assert.deepEqual(applyOfflineProgress(offline.state, 3_601_000).state.lunar, live);
+});
+
+test("bulk collection preserves overflow and fractions and awards research only once", () => {
+  const c = stalledColony();
+  Object.assign(c, {exoticOre:798,waterIce:1000,propellant:1199});
+  c.hoppers = {ore:10.5,ice:5.5,propellant:7,research:3.75};
+  assert.equal(collectAllLunar(c).researchGained,3);
+  assert.deepEqual(c.hoppers,{ore:8.5,ice:5.5,propellant:6,research:.75});
+  assert.deepEqual(collectAllLunar(c),{text:"",researchGained:0});
+});
+
+test("displayed rates respect power recovery, storage and ice supply",()=>{
+  const c = stalledColony();
+  assert.equal(lunarProduction(c).ore.hourly,0);
+  setLunarStandby(c,"refuel",true);
+  assert.equal(lunarProduction(c).ore.hourly,60);
+  c.hoppers.ore=180;
+  assert.equal(lunarProduction(c).ore.hourly,0);
+  c.buildings.find(b=>b.kind==="solar").level=2;
+  c.buildings.push({kind:"isru",level:1});
+  assert.equal(lunarProduction(c).propellant.hourly,120);
+  c.waterIce=0;
+  assert.equal(lunarProduction(c).propellant.hourly,0);
 });

@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { LunarProduction } from "./LunarProduction";
+import "./outpost.css";
+import { useState, useEffect } from "react";
 import {
-  Building2, Droplets, Flame, FlaskConical, Gem, List, Move, Rocket, Sun, TriangleAlert, X, Zap,
+  PackageCheck, Building2, Droplets, Flame, FlaskConical, Gem, List, Move, Rocket, Sun, TriangleAlert, X, Zap,
 } from "lucide-react";
 import {
   LUNAR_FACILITIES, LUNAR_KINDS, LUNAR_SIZE, freeLunarPlot, lunarCanStandby, lunarCaps, lunarDraw,
   lunarLaunchIssue, lunarLevel, lunarNeedsSurvey, lunarPlacement, lunarPowerBalance, lunarRecoveryLoad,
-  lunarStandbyIssue, lunarUpgradePreview, sameLunarTile,
+  lunarProduction, lunarBenefit, lunarSuggestion, lunarStandbyIssue, lunarUpgradePreview, sameLunarTile,
   type LunarKind, type LunarTile,
 } from "../program/lunar";
 import { LunarScene } from "../game/scenes/LunarScene";
@@ -24,8 +26,16 @@ export function LunarSite({ mission: m, bases, onBase }: {
   const c = m.mission.program.lunar;
   const power = lunarPowerBalance(c);
   const caps = lunarCaps(c);
+  const output = lunarProduction(c);
+  const suggestion = lunarSuggestion(c);
+  const [receipt, setReceipt] = useState(0);
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = setTimeout(() => setMessage(v=>v.startsWith("+") ? "" : v), 3300);
+    return () => clearTimeout(timer);
+  }, [receipt]);
   const [grid, setGrid]=useState(false);
-  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | null>(null);
+  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | null>(null);
   const [selected, setSelected] = useState<LunarKind>();
   const [placement, setPlacement] = useState<{ kind: LunarKind; tile: LunarTile; from?: LunarTile }>();
   const [message, setMessage] = useState("");
@@ -45,9 +55,14 @@ export function LunarSite({ mission: m, bases, onBase }: {
     science: researchReady ? `${researchReady} RD` : "",
   };
 
-  function collect(kind: LunarKind) {
+  const ready = Boolean(oreReady || iceReady || propReady || researchReady);
+  function collect(kind: LunarKind | "all") {
     const text = m.collectLunarFacility(kind === "hub" ? "extractor" : kind);
-    if (text) setMessage(text);
+    if (text) {
+      setModal(null);
+      setReceipt(n=>n+1);
+      setMessage(text);
+    }
   }
 
   const badges: Parameters<typeof LunarScene>[0]["badges"] = {};
@@ -100,6 +115,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     }
   }
 
+  const placingCost = placement && !placement.from && lunarUpgradePreview(c,placement.kind).cost;
   const current = selected && LUNAR_FACILITIES[selected];
   const preview = selected ? lunarUpgradePreview(c, selected) : undefined;
   const recoveryAction = recovery && <button className="secondary" onClick={() => toggleStandby(recovery.kind, true)}>
@@ -108,22 +124,24 @@ export function LunarSite({ mission: m, bases, onBase }: {
   </button>;
 
   return <main className="game lunar-game" aria-label="Lunar Outpost">
-    <LunarScene grid={grid && !placement} colony={c} selected={placement?.tile ?? installed?.tile} placing={placement?.kind}
+    <LunarScene powered={power.net>=0} grid={grid && !placement} colony={c} selected={placement?.tile ?? installed?.tile} placing={placement?.kind}
       badges={badges} onTile={chooseTile} />
     <div className="site-vignette" />
     <div className="site-hud lunar-hud">
       <header className="lunar-res-bar" aria-label="Lunar colony resources">
         {[
-          { label: "Ore", title: "Exotic Ore", Icon: Gem, value: c.exoticOre, cap: caps.ore, color: "#b2b5fa" },
-          { label: "Ice", title: "Water Ice", Icon: Droplets, value: c.waterIce, cap: caps.ice, color: "#a1ddeb" },
-          { label: "Propellant", title: "Lunar Propellant", Icon: Flame, value: c.propellant, cap: caps.propellant, color: "#7ee8de" },
-        ].map(({ label, title, Icon, value, cap, color }) => <div className="res-pill lunar-resource" key={label} title={title}>
+          { label: "Ore", title: "Exotic Ore", Icon: Gem, value: c.exoticOre, cap: caps.ore, rate: output.ore.hourly, color: "#b2b5fa" },
+          { label: "Ice", title: "Water Ice", Icon: Droplets, value: c.waterIce, cap: caps.ice, rate: output.ice.hourly, color: "#a1ddeb" },
+          { label: "Propellant", title: "Lunar Propellant", Icon: Flame, value: c.propellant, cap: caps.propellant, rate: output.propellant.hourly, color: "#7ee8de" },
+        ].map(({ label, title, Icon, value, cap, color, rate }) => <button onClick={()=>setModal("production")} aria-label={title+" production"} className="res-pill lunar-resource" key={label} title={title}>
           <span><Icon size={14} style={{ color }} /><small>{label}</small></span>
-          <strong>{Math.floor(value)}<small>/{cap}</small></strong>
-        </div>)}
+          <strong key={receipt} className={message.includes(" "+(label==="Propellant"?"Lunar Prop":label)) && message.startsWith("+") ? "collected" : ""}>{Math.floor(value)}<small>/{cap}</small></strong>
+          <small className="moon-rate" style={{color}}>{value >= cap ? "Full" : "+"+rate+"/h"}</small>
+          <i style={{width:Math.min(100,value/cap*100)+"%", background:color}}/>
+        </button>)}
         <button className={`res-pill lunar-resource lunar-power${power.net < 0 ? " deficit" : ""}`}
           onClick={() => setModal("power")} aria-label={`Power balance ${signed(power.net)}`} title="Power details">
-          <span><Zap size={14} /><small>Power</small></span><strong>{signed(power.net)}</strong>
+          <span><Zap size={14} /><small>Power</small></span><strong>{signed(power.net)}</strong><small>{power.consumed}/{power.produced} used</small>
         </button>
       </header>
 
@@ -152,6 +170,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
             y: Math.min(LUNAR_SIZE - 1, Math.max(0, placement.tile.y + offset[1])),
           });
         }}>
+        {placingCost && <p className="moon-cost">{placingCost.ore} Ore · {placingCost.ice} Ice</p>}
         <h2>{placement.from ? "Move" : "Place"} {LUNAR_FACILITIES[placement.kind].shortName}</h2>
         <p>{lunarPlacement(c, placement.kind, placement.tile) || `Tile ${placement.tile.x + 1}, ${placement.tile.y + 1} · Tap a tile or use arrow keys`}</p>
         <div className="moon-actions">
@@ -167,6 +186,9 @@ export function LunarSite({ mission: m, bases, onBase }: {
           <button aria-label="Close lunar facility" onClick={() => inspect()}><X size={16} /></button>
         </header>
         <p>{current.role}</p>
+        {preview.cost && <div className="moon-benefit">
+          <strong>Level {preview.level+1}</strong> · {lunarBenefit(selected,preview.level+1)}
+        </div>}
         {selected === "hub" && survey && <p>Surface survey · 15 Ore/h · 20 Ice/h<br />
           {c.hoppers.ore.toFixed(1)} Ore · {c.hoppers.ice.toFixed(1)} Ice readying
           {!oreReady && !iceReady && c.exoticOre < caps.ore && c.waterIce < caps.ice &&
@@ -194,20 +216,33 @@ export function LunarSite({ mission: m, bases, onBase }: {
         </div>
       </section>}
 
-      {message && <div className="moon-feedback" role="status">{message}
+      {!message && !selected && !placement && !grid && !survey && power.net >= 0 && suggestion &&
+        <button className="lunar-tip" aria-label="View recommended facility" onClick={()=>inspect(suggestion[0])}>
+          <span>Next · {LUNAR_FACILITIES[suggestion[0]].shortName}</span>
+          <small>{suggestion[1]}</small>
+        </button>}
+      {message && <div key={receipt} className="moon-feedback" role="status">{message}
         <button aria-label="Dismiss message" onClick={() => setMessage("")}><X size={14}/></button>
       </div>}
       {grid && !placement && !selected && <button className="grid-close" onClick={()=>setGrid(false)}><Zap/> Power grid <X/></button>}
       <footer className="site-dock lunar-dock">
         <button className="secondary" onClick={() => setModal("facilities")}><Building2 />Build</button>
+        <button className="moon-collect" disabled={!ready} onClick={()=>collect("all")}><PackageCheck/>Collect all</button>
         <button className="primary" onClick={() => launchIssue ? inspect("refuel") : launch()}
           title={launchIssue || "Launch from Moon"}><Rocket />{launchIssue ? "Moon Pad" : "Launch"}</button>
         {resumable && <button onClick={m.resumeMoonFlight} aria-label="Resume flight"><Rocket />Resume</button>}
       </footer>
     </div>
 
+    {modal === "production" && <Dialog title="Lunar production" close={()=>setModal(null)}>
+      <LunarProduction colony={c} ready={ready} collect={()=>collect("all")}/>
+    </Dialog>}
     {(modal === "facilities" || modal === "inspect") && <Dialog
       title={modal === "inspect" ? "Installed facilities" : "Lunar facilities"} close={() => setModal(null)}>
+      {modal==="facilities" && suggestion && <button className="moon-next" aria-label="Inspect suggested facility" onClick={()=>{setPlacement(undefined);inspect(suggestion[0])}}>
+        <strong>Next · {LUNAR_FACILITIES[suggestion[0]].shortName}</strong>
+        <span>{suggestion[1]}</span>
+      </button>}
       <ul className="moon-facility-list">{LUNAR_KINDS.filter(kind => modal === "facilities" || lunarLevel(c, kind)).map(kind => {
         const def = LUNAR_FACILITIES[kind], Icon = icons[kind];
         const level = lunarLevel(c, kind);
@@ -225,6 +260,10 @@ export function LunarSite({ mission: m, bases, onBase }: {
           <button onClick={() => { setPlacement(undefined); inspect(b.kind); }}>
             {LUNAR_FACILITIES[b.kind].name}<strong>{b.standby ? "Standby" : signed(lunarDraw(b))}</strong>
           </button>
+          {lunarCanStandby(b.kind) && <button className="grid-toggle"
+            aria-label={(b.standby?"Enable ":"Pause ")+LUNAR_FACILITIES[b.kind].name}
+            disabled={Boolean(lunarStandbyIssue(c,b.kind,!b.standby))}
+            onClick={()=>toggleStandby(b.kind,!b.standby)}>{b.standby?"Power on":"Pause"}</button>}
         </li>)}</ul>
         {recoveryAction}
         {survey && <button onClick={() => { setPlacement(undefined); inspect("hub"); }}>Open Surface survey</button>}

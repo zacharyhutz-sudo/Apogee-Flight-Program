@@ -58,4 +58,4 @@ dialog:has(.career){width:min(94vw,490px)}
 .lunar-rover:after{content:"";position:absolute;left:1px;top:5px;width:3px;height:4px;background:#0e1423;box-shadow:7px 0 #0e1423}
 .grid-reading{position:absolute;translate:-50% -50%;font:500 13px var(--mono);border:1px solid currentColor;background:#0b1523;padding:3px 6px}
 .grid-close{position:absolute;right:0;bottom:72px;font-size:13px}
-@media(prefers-reduced-motion:no-preference){.lunar-rover{animation:rover 16s linear infinite alternate}@keyframes rover{to{transform:translate(166px,83px)}}.countdown strong{animation:award .3s ease-out}}
+@media(prefers-reduced-motion:no-preference){.countdown strong{animation:award .3s ease-out}}

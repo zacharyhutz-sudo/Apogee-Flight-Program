@@ -1,0 +1,94 @@
+.lunar-game .moon-canvas {
+  background: radial-gradient(ellipse at 50% 68%, #464d6c, #161d33aa 54%, #07102177) , #080f23;
+}
+.lunar-game .earthrise {
+  width:clamp(55px,11vmin,118px); top:16%; left:72%;
+  background: radial-gradient(ellipse at 25% 28%, #89bb99 12%, transparent 13%),
+    radial-gradient(ellipse at 39% 53%, #65a798 14%, transparent 15%),
+    radial-gradient(ellipse at 70% 31%, #78b598 18%, transparent 19%),
+    linear-gradient(157deg,#cceeff,#428bbe 43%,#182e62 80%);
+  box-shadow:inset -2vmin -1vmin 1.4vmin #030921ed, inset 3px 2px 4px #adefff,0 0 7px #68c6ff8c,0 0 42px #467cff63;
+  overflow:hidden;
+}
+.earthrise:after {content:"";position:absolute;inset:0;transform:rotate(-17deg);background:linear-gradient(transparent 22%,#ffffff59 23% 26%,transparent 27% 52%,#ffffff55 53% 57%,transparent 58%);border-radius:50%}
+.lunar-detail {position:absolute;left:-300px;top:-40px}
+.lunar-shadow {position:absolute;width:76px;height:28px;transform-origin:left center;transform:translateY(-50%) rotate(17deg);background:linear-gradient(90deg,#151328a8,#18162c55);clip-path:polygon(0 5%,88% 0,100% 44%,92% 88%,0 100%)}
+.moon-board .lunar-rover {left:0;top:0;offset-distance:50%;animation:none}
+.moon-board .lunar-rover:before {content:"";position:absolute;left:0;top:-4px;width:2px;height:4px;background:#edc56d;box-shadow:11px 6px #fff}
+.facility-light {position:absolute;left:32px;top:69px;width:3px;height:2px;background:#ffe594;box-shadow:4px 2px #ffe594,8px 4px #ffe594,0 0 6px #ffac42}
+.facility-solar .facility-light {top:62px;left:26px;width:14px;height:1px;transform:rotate(26deg);background:#bbf5ff;box-shadow:8px -7px #bbf5ff}
+.facility-refuel .facility-light {left:23px;top:78px;background:#ffaf51;box-shadow:16px -8px #ffbe62,32px 0 #ffbe62,16px 8px #ffbe62}
+.facility-extractor .facility-light {left:44px;top:53px;width:5px;height:9px;background:#ffd281;box-shadow:-1px 2px #ab6b3e}
+.facility-science .facility-light {left:34px;top:52px;background:#ff8f89;box-shadow:0 0 6px #f88}
+@media(prefers-reduced-motion:no-preference) {
+  .lunar-shadow {animation:moonlight 100s linear infinite alternate}
+  .moon-board .lunar-rover {animation:delivery 11s linear infinite alternate}
+  .facility-light {animation:beacon 3s ease-in-out infinite alternate}
+  .facility-extractor .facility-light {animation:drill 1.6s steps(5) infinite alternate}
+  .grid-flow {animation:line-flow 2s linear infinite}
+  .moon-feedback {animation:transfer .32s ease-out}
+}
+@keyframes moonlight {to {transform:translateY(-50%) rotate(38deg) scaleX(.62);opacity:.68}}
+@keyframes delivery {0%,8%{offset-distance:0%}92%,100%{offset-distance:100%}}
+@keyframes beacon {to{opacity:.32}}
+@keyframes drill {to{transform:translateY(6px)}}
+@keyframes line-flow {to{stroke-dashoffset:-22}}
+@keyframes transfer {from{transform:translateY(12px);opacity:.1}}
+.lunar-game .lunar-resource {position:relative;overflow:hidden;padding:5px 6px 7px;gap:1px;letter-spacing:0;min-height:62px}
+.lunar-game .lunar-resource i {position:absolute;bottom:0;left:0;height:3px}
+.lunar-game .lunar-resource strong {font-size:clamp(10px,2.8vw,14px)}
+.lunar-game .lunar-resource small {font-size:clamp(9px,2.45vw,11px)}
+.lunar-game .lunar-tools :is(.base-chip,.lunar-facilities-btn) {top:69px}
+.lunar-game .lunar-warning {top:119px}
+.lunar-game .moon-collect:enabled {background:#17615d;color:#cbffed}
+.lunar-output {padding:12px;display:grid;gap:10px}
+.lunar-output p,.lunar-output small {margin:0;color:var(--ink-muted)}
+.lunar-output article {padding:10px;background:#0d192a;border-radius:6px}
+.lunar-output article div {display:flex;justify-content:space-between;gap:4px}
+.lunar-output article span {font-size:13px;color:var(--ink-muted)}
+.lunar-output b {color:var(--teal);font:500 13px var(--mono)}
+.lunar-output progress {display:block;width:100%;height:7px;accent-color:var(--teal);margin:7px 0}
+.moon-power-sheet li {display:flex;gap:6px}
+.moon-power-sheet li button:first-child {flex:1;min-width:0;white-space:normal}
+.moon-power-sheet li .grid-toggle {width:88px;justify-content:center;padding:4px}
+.moon-benefit,.moon-next {background:#122038;border-left:3px solid var(--teal);font-size:13px;padding:8px}
+button.moon-next {display:grid;width:calc(100% - 20px);margin:10px 10px 0;justify-items:start;text-align:left;white-space:normal;gap:3px}
+.moon-next strong,.moon-benefit strong {color:var(--teal)}
+@media(max-width:365px) {
+ .lunar-game .lunar-resource {padding-inline:3px}
+ .lunar-game .lunar-resource strong small {font-size:8px}
+}
+.lunar-stars {position:absolute;inset:0;opacity:.57;mix-blend-mode:screen;pointer-events:none}
+.lunar-game .moon-cost {color:var(--amber);font-family:var(--mono)}
+.lunar-game .lunar-tip {display:none}
+@media (orientation:portrait) and (min-height:690px) {
+  .lunar-game .lunar-tip {
+    display:grid;position:absolute;bottom:85px;left:50%;transform:translateX(-50%);
+    width:min(100%,330px);background:#111e33ed;gap:3px;text-align:left;
+    justify-items:start;white-space:normal;border-left:3px solid var(--teal);
+    padding:10px 14px;font-size:15px;letter-spacing:0;
+  }
+  .lunar-tip span {color:var(--teal)}
+  .lunar-tip small {font:400 14px var(--font-ui);color:var(--ink-muted)}
+}
+@media(max-height:480px) and (orientation:landscape) {
+  .lunar-game .earthrise {left:auto;right:11%;top:24%}
+  .lunar-game .lunar-res-bar {width:min(65%,475px)}
+  .lunar-game .lunar-resource {min-height:52px;gap:0;padding:2px 5px 5px}
+  .lunar-game .lunar-resource strong {font-size:12px}
+  .lunar-game .lunar-tools :is(.base-chip,.lunar-facilities-btn) {top:0}
+  .lunar-game .lunar-warning {top:62px;max-width:25%}
+  .lunar-game .moon-inspector {max-height:calc(100% - 65px)}
+}
+.solar-wash {
+  position:absolute;left:-256px;top:-16px;width:512px;height:256px;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  background:linear-gradient(113deg,#ffe8bf55,transparent 45%,#17143866);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .solar-wash {animation:sun-angle 100s linear infinite alternate}
+  .lunar-resource .collected {animation:banked .68s ease-out}
+}
+@keyframes sun-angle {from{opacity:1}to{opacity:.25}}
+@keyframes banked {0%{transform:translateY(4px);color:#fff}45%{color:var(--mint)}}
+@media(max-width:365px) {.lunar-game .earthrise {left:64%;top:20%}}
