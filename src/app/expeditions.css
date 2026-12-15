@@ -1,0 +1,29 @@
+dialog:has(.expeditions){width:min(460px,95vw)}
+.expeditions,.exp-nav,.exp-body,.expeditions article {display:grid;gap:9px;min-width:0}
+.expeditions {padding:0 0 10px;color:var(--ink)}
+.solar-chart {width:100%;background:#091322;border:1px solid #32506b;border-radius:6px;font-family:var(--mono)}
+.exp-summary,.exp-summary span,.expeditions header,.exp-tabs,.trip-count,.expeditions label {display:flex;gap:6px;align-items:center}
+.exp-summary,.expeditions label {justify-content:space-between}
+.exp-summary {font:500 12px var(--mono);color:var(--teal)}
+.exp-tabs button {flex:1;min-width:0}
+.expeditions button,.expeditions select {min-height:44px;font-size:14px;padding:6px 10px;white-space:normal}
+.expeditions select {background:#142840;color:var(--ink);border:1px solid #65819e;border-radius:5px;max-width:70%}
+.expeditions button[aria-pressed=true] {background:var(--teal);color:#091626;text-shadow:none}
+.expeditions article {padding:12px;background:linear-gradient(118deg,#1d334b,#101e33);border-left:3px solid #6e95b4;border-radius:4px;font-size:14px}
+.expeditions header {font-size:16px;font-weight:700}
+.expeditions b {margin-left:auto;color:var(--amber);font:500 12px var(--mono)}
+.expeditions p {margin:0;font-size:14px;line-height:1.35}
+.expeditions small {color:var(--ink-muted);font-size:13px;line-height:1.35}
+.expeditions progress {accent-color:var(--teal);width:100%;height:8px}
+.expeditions .exp-issue {color:#ffbf9b}
+.expeditions [role=status]{color:var(--mint)}
+.trip-count button {min-width:44px}
+.trip-count button:first-child {margin-left:auto}
+@media (max-height:480px) and (orientation:landscape) {
+  dialog:has(.expeditions){width:min(93vw,730px)}
+  .expeditions {grid-template-columns: minmax(0,1fr) minmax(0,1.4fr);align-content:start}
+  .expeditions {align-items:start}
+  .exp-nav {position:sticky;top:0}
+}
+.lunar-game .lunar-hud .lunar-dock:has(button:nth-child(5)) {width:min(100%,390px)}
+@media(max-width:390px){.lunar-game .lunar-hud .lunar-dock button {font-size:10px}}

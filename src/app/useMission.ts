@@ -1,3 +1,4 @@
+import { expedition, type ExpeditionAction } from "../program/expeditions";
 import { recordFlight } from "../sim/recorder";
 import {
   CONTRACTS,
@@ -636,6 +637,16 @@ export function useMission() {
     });
   }
 
+  function runExpedition(action: ExpeditionAction) {
+    if (!ready.current) return "Save is still loading.";
+    const issue = expedition(mission.current.program, action);
+    if (!issue) {
+      save();
+      refresh();
+    }
+    return issue;
+  }
+
   function collectLunarFacility(kind: LunarKind | "all") {
     if (!ready.current) return "";
     const p = mission.current.program;
@@ -1038,6 +1049,7 @@ export function useMission() {
     useShard,
     improveTerrain,
     openLunar,
+    runExpedition,
     collectLunarFacility,
     upgradeLunarFacility,
     editLunarFacility,

@@ -1,0 +1,41 @@
+# Apogee Flight Program
+
+## The destination
+
+A player who once struggled to finance a launch should one day look back at Earth from a self-sustaining, green Mars. Flying is the way players discover and connect worlds. Settlements give those journeys a purpose. The long game is to establish civilizations capable of exploring beyond their home star.
+
+## Player experience
+
+1. Design, test and fly a vehicle. Make failure informative with telemetry, flight recordings and free practice.
+2. Survey a destination. Discover its gravity, atmosphere, deposits and environmental constraints before committing resources.
+3. Supply a robotic foothold. Send equipment, establish power, process local materials and run science missions.
+4. Establish a permanent settlement. Bring crews, provide shelter and life support, build redundancy and reduce dependence on imported supplies.
+5. Transform suitable worlds over generations. Track pressure, atmospheric composition, heat, radiation, water, soil, biomass and habitability. Each intervention should have prerequisites, visible consequences and tradeoffs. Some worlds will always need protected habitats.
+6. Use the new civilization as an independent departure point. Return to earlier worlds and see how they have changed.
+
+## Design rules
+
+- Keep manual flight grounded in the simulator. Show what a route costs, how it is navigated, what can fail and which actions are automated. Label compressed logistics time separately from orbital predictions.
+- Give each world distinct constraints. Lunar vacuum favors sealed habitats and fuel export. A thin Martian atmosphere changes entry and heat retention. Distant icy moons need alternative power sources.
+- Preserve local inventories. Cargo has an origin, transit state and destination. Never spend the same unit twice. Automation must have visible limits, costs and a recovery path. A fuel shortage should create a resupply objective.
+- Keep each milestone useful. A settlement should unlock new decisions, routes or capabilities. Avoid making each planet a recolored copy with larger numbers.
+- Maintain the isometric pixel-art style, readable silhouettes and restrained instrument colors. Show physical progress through machinery, lights, traffic, atmosphere and ground cover. Keep touch controls usable in both orientations and respect reduced motion.
+- Preserve old saves and existing mission access. Avoid resetting progress to introduce a new system.
+
+## Architecture and roadmap
+
+**Earth and Moon · Phases 1–11.** Earth hosts the launch economy, VAB and pilot roster. The Moon proves local extraction, construction, power distribution and crew specialization. Preserve their existing storage and rules.
+
+**Transport · Phase 12, first release.** A persistent logistics fleet operates alongside one manually piloted flight. Tankers supply a lunar-orbit depot. Automated carriers dock, take fuel, survey Mars and deliver prepaid cargo. Build an uncrewed research station from local inventory. Routes use compressed game timers and deterministic events, including offline catch-up. This does not simulate heliocentric trajectories or manual docking.
+
+**Transport · next release.** Expand the world catalog and shared inventory model. Add independent orbital states, transfer windows, maneuver planning, rendezvous, docking ports, propellant exchange and control handoff between piloted craft. Replace abstract timings only where flight physics support the route. Keep existing automated routes and saved cargo recoverable.
+
+**Mars · Phase 13.** Manual transfers, entry, landing, a surface map, extraction, power, dust storms and sealed habitats. Carry forward survey data, shipments and the robotic station. Separate crew survival from long-term planetary engineering.
+
+**Terraforming · Phase 14.** Simulate environmental change in a bounded planetary state. Begin with thermal balance, pressure and water. Introduce feedback between atmosphere, surface conditions and habitability. Reflect each stage in surface art and orbital views. Reward stable ecosystems and resilient settlements.
+
+**Outer system and beyond · Phases 15–16.** Asteroid industry, ocean moons, orbital cities and trade precede generation ships and seeded star systems. Give each expedition a purpose tied to the civilization that launches it.
+
+## Engineering checks
+
+Keep world IDs stable across saves. Separate simulation from presentation. Use the same state transitions for active and offline time. Test interrupted flights, cargo conservation, competing vessels, full stores, invalid saves and repeat visits. Verify the default experience on desktop, portrait and landscape before publishing.

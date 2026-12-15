@@ -1,3 +1,4 @@
+import { advanceFrontier, type Frontier } from "./expeditions.ts";
 import { moonDuty } from "./pilots.ts";
 import { lunarDutyIssue } from "./lunar.ts";
 import {
@@ -499,6 +500,7 @@ export interface EconomyState {
   /** Wall-clock epoch ms when each contract becomes available again. */
   contractCooldowns?: Partial<Record<Job, number>>;
   lunar: LunarColony;
+  frontier?: Frontier;
 }
 
 export type Program = EconomyState;
@@ -1171,6 +1173,10 @@ export function applyOfflineProgress(state: Program, nowMs: number) {
     lunar: nextLunar,
     lastRealTimestampMs: validNow,
   };
+  if (state.frontier) {
+    nextState.frontier = structuredClone(state.frontier);
+    advanceFrontier(nextState.frontier, elapsedSec);
+  }
   completeFinishedUpgrades(nextState, validNow);
   return {
     state: nextState,
@@ -1259,6 +1265,7 @@ export function tickEconomy(p: Program, dtSimSec: number) {
   p.simTimeSec = next.simTimeSec;
   p.elapsed = next.elapsed;
   tickLunarColony(p.lunar, dtSimSec, p.crew);
+  advanceFrontier(p.frontier, dtSimSec);
 }
 
 export function costShortfall(state: Program, cost: Cost): string {

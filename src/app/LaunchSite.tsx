@@ -1,3 +1,5 @@
+import { Expeditions } from "./Expeditions";
+import { Orbit } from "lucide-react";
 import { Academy, FlightReview } from "./FlightReview";
 import { BookOpen, Activity } from "lucide-react";
 import {Preferences} from "./Feedback";
@@ -157,7 +159,7 @@ export function LaunchSite({
   const credPct = Math.min(100, (100 * p.credits) / caps.credits);
 
   const [panel, P] = useState<
-    "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "academy" | "review" | null
+    "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "academy" | "review" | "routes" | null
   >(null);
   const [zoom, setZoom] = useState(0);
   const [home, setHome] = useState(0);
@@ -755,7 +757,7 @@ export function LaunchSite({
         <Dialog
           tone={panel === "replace" ? "warning" : undefined}
           title={
-            panel === "academy" ? "Flight academy" : panel === "review" ? "Flight recorder" :
+            panel === "routes" ? "Expeditions" : panel === "academy" ? "Flight academy" : panel === "review" ? "Flight recorder" :
             panel === "resources" ? "Program resources" : panel === "more" ? "More" : panel === "store"
               ? "Store"
               : panel === "crew"
@@ -1121,11 +1123,13 @@ export function LaunchSite({
             <p><strong>{p.research.toLocaleString("en-US")} research data</strong> · Earned from contracts and spent on upgrades.</p>
             <button onClick={() => showPanel("store")}><Gem /> Nova Shards · Testing store</button>
           </div>}
+          {panel === "routes" && <Expeditions m={m}/>}
           {panel === "academy" && <Academy/>}
           {panel === "review" && <FlightReview trace={m.mission.trace ?? []}/>}
           {panel === "more" && <>
             <Preferences/>
             <div className="menu-grid">
+              <button onClick={()=>P("routes")}><Orbit/>Expeditions</button>
               <button onClick={() => P("academy")}><BookOpen />Flight academy</button>
               <button onClick={() => P("review")}><Activity />Recorder</button>
               <button onClick={() => showPanel("cloud")}><Cloud />Cloud save</button>

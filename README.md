@@ -1,5 +1,13 @@
 # Apogee Flight Program
 
+See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Phase 12](#expeditions) for fleet controls.
+
+## Expeditions
+
+Open More → Expeditions on Earth or Routes on the Moon. After lunar touchdown, supply the orbital depot with an Earth tanker, survey Mars from the Moon and send two freight loads to build a robotic station. Automated missions continue alongside the piloted vehicle and while away.
+
+## Historical version 0.2 guide
+
 Version 0.2 combines the full-screen flight simulator with an isometric Earth launch site, three repeatable contracts, and a persistent upgrade economy. New programs begin at Earth range. An existing v0.1 program resumes in its saved flight or map view. Tap the building icon beside the vehicle name to visit the site.
 
 ## Play the Earth range milestone

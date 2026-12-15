@@ -1,3 +1,4 @@
+import { validFrontier } from "../program/expeditions.ts";
 import { moonDuty } from "../program/pilots.ts";
 
 import { readTrace, type Sample } from "../sim/recorder.ts";
@@ -385,6 +386,7 @@ export function validate(raw: unknown): Snapshot {
       Number.isInteger(b.level) && b.level >= 1 && b.level <= 4) ||
     new Set(lunar.buildings.map(b => b.kind)).size !== lunar.buildings.length
   ) return invalid();
+  if (program.frontier !== undefined && (!lunar.unlocked || !validFrontier(program.frontier))) return invalid();
   normalizeLunarPlots(lunar);
   // A stale posting should never block recovery of the rest of a program.
   const posts = new Set<string>();

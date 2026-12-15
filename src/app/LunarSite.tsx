@@ -1,3 +1,5 @@
+import { Expeditions } from "./Expeditions";
+import { Orbit } from "lucide-react";
 import { ColonyPanel } from "./ColonyPanel";
 import { colonyTier, colonyTiers } from "../program/lunar";
 import { LunarProduction } from "./LunarProduction";
@@ -38,7 +40,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     return () => clearTimeout(timer);
   }, [receipt]);
   const [grid, setGrid]=useState(false);
-  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | "colony" | null>(null);
+  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | "colony" | "routes" | null>(null);
   const [selected, setSelected] = useState<LunarKind>();
   const [placement, setPlacement] = useState<{ kind: LunarKind; tile: LunarTile; from?: LunarTile }>();
   const [message, setMessage] = useState("");
@@ -232,6 +234,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
       {grid && !placement && !selected && <button className="grid-close" onClick={()=>setGrid(false)}><Zap/> Power grid <X/></button>}
       <footer className="site-dock lunar-dock">
         <button className="secondary" onClick={() => setModal("facilities")}><Building2 />Build</button>
+        <button aria-label="Expeditions" onClick={()=>setModal("routes")}><Orbit/>Routes</button>
         <button className="moon-collect" disabled={!ready} onClick={()=>collect("all")}><PackageCheck/>Collect all</button>
         <button className="primary" onClick={() => launchIssue ? inspect("refuel") : launch()}
           title={launchIssue || "Launch from Moon"}><Rocket />{launchIssue ? "Moon Pad" : "Launch"}</button>
@@ -239,6 +242,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
       </footer>
     </div>
 
+    {modal === "routes" && <Dialog title="Expeditions" close={()=>setModal(null)}><Expeditions m={m}/></Dialog>}
     {modal === "colony" && <Dialog title="Lunar colony" close={()=>setModal(null)}>
       <ColonyPanel m={m} inspect={inspect}/>
     </Dialog>}
