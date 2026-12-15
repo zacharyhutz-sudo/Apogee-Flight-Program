@@ -1,3 +1,4 @@
+import { order, advanceOuter, reserved, validOuter, type Order, type Outer } from "./outer.ts";
 import { advanceClimate, projects } from "./climate.ts";
 import { advanceSurface, marsMission, validPathfinder, type MarsAction, type Pathfinder } from "./mars.ts";
 import type { Program } from "./program.ts";
@@ -16,11 +17,12 @@ export const routes = {
 } as const;
 export type Route = keyof typeof routes;
 export type Dispatch = {route:Route; count:number};
-export type ExpeditionAction = Dispatch | MarsAction | "station" | "collect";
+export type ExpeditionAction = {outer:Order} | Dispatch | MarsAction | "station" | "collect";
 type Phase = "ascent" | "docked" | "outbound" | "return";
 export interface Trip extends Dispatch {phase:Phase; remaining:number}
 export const ships = ["Atlas", "Kestrel", "Meridian"] as const;
 export interface Frontier {
+  outer?:Outer;
   depot:number;
   fleet: (Trip|null)[];
   mars:{pathfinder?:Pathfinder;surveyed:boolean; ore:number; ice:number; station:number; data:number};
@@ -55,7 +57,7 @@ export function quote(p: Program, {route,count}: Dispatch) {
   else if (!c.unlocked) issue="Land on the Moon to unlock expeditions.";
   else if(route==="tanker") {
     if(state.fleet[0]) issue="Atlas is already in flight.";
-    else if(state.depot+120*count>depotCap) issue="Reduce deliveries or use depot fuel first.";
+    else if(state.depot+reserved(state)+120*count>depotCap) issue="Reduce deliveries or use depot fuel first.";
     else if(p.propellant<cost.prop) issue="Collect more Earth propellant.";
   } else {
     issue=lunarLaunchIssue(c);
@@ -76,6 +78,7 @@ export function quote(p: Program, {route,count}: Dispatch) {
 }
 
 export function expedition(p:Program, action:ExpeditionAction):string {
+  if(typeof action==="object" && "outer" in action)return order(p,action.outer);
   if(typeof action==="object" && "mars" in action)return marsMission(p,action);
   const state=p.frontier ?? frontier();
   const m=state.mars;
@@ -134,13 +137,26 @@ export function advanceFrontier(f:Frontier|undefined, seconds:number){
   advanceSurface(f.mars.pathfinder,seconds);
   const mature=advanceClimate(f.mars.pathfinder?.climate,seconds);
   if(f.mars.station) f.mars.data=Math.min(dataCap,f.mars.data+(seconds*baseRate(f)+24*mature)/3600);
+  const arrival=f.outer?.trip;
+  if(arrival?.job==="fuel" && arrival.left<=seconds){
+    const first=arrival.left;
+    advanceFleet(f,first,false);
+    advanceOuter(f,seconds);
+    resolve(f);
+    advanceFleet(f,seconds-first,true);
+  }else{
+    advanceOuter(f,seconds);
+    advanceFleet(f,seconds,true);
+  }
+}
+function advanceFleet(f:Frontier,seconds:number,finish:boolean){
   if(!f.fleet.some(Boolean)) return;
   while(seconds>0){
     let dt=seconds;
     for(const t of f.fleet) if(t && t.phase!=="docked") dt=Math.min(dt,t.remaining);
     for(const t of f.fleet) if(t && t.phase!=="docked") t.remaining-=dt;
     seconds-=dt;
-    resolve(f);
+    if(seconds || finish)resolve(f);
   }
 }
 
@@ -152,8 +168,10 @@ export function validFrontier(f:Frontier):boolean {
   if(!natural(f.depot)||f.depot>depotCap||!natural(f.deliveries)||!natural(m.ore)||!natural(m.ice)||
     typeof m.surveyed!=="boolean"||!natural(m.station)||m.station>stations.length||!Number.isFinite(m.data)||m.data<0||m.data>dataCap||
     (m.station&&!m.surveyed)||(!m.station&&m.data!==0)) return false;
+  if(f.outer!==undefined&&!validOuter(f))return false;
   const tanker=f.fleet[0];
   if(tanker && (!natural(tanker.count) || f.depot+120*(tanker.count-Number(tanker.phase==="return"))>depotCap)) return false;
+  if(f.depot+reserved(f)>depotCap)return false;
   return f.fleet.every((t,i)=>t===null || (t && typeof t.route==="string" && Object.hasOwn(routes,t.route) &&
     (i===0)===(t.route==="tanker") && natural(t.count) && t.count>=1 && t.count<=3 &&
     (t.route!=="survey" || t.count===1) && (t.route!=="freight" || m.surveyed) &&

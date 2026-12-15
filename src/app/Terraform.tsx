@@ -38,6 +38,6 @@ export function Terraform({d,act}:{d:Pathfinder;act:(a:ClimateOrder)=>void}){
         {issue&&<small className="exp-issue">{issue}</small>}
         <button className="primary" disabled={!!issue} onClick={()=>act({mars:"terraform",index,rapid})}>Start project</button>
       </>}
-    </article>:<article><header>Utopia forest established</header><p>The new field station adds 24 RD/h. Collect research from Mars overview.</p></article>}
+    </article>:<article><header>Utopia forest established</header><p>The new field station adds 24 RD/h. Open Outer system from Mars overview to build Argo.</p></article>}
   </>;
 }

@@ -18,6 +18,12 @@ With four settlers at Utopia, open Expeditions → Mars → Visit Mars settlemen
 
 The landscape and orbital view reflect your progress. The mature forest adds 24 RD/h. Collect research from Mars overview before the shared 72 RD store fills.
 
+## Outer system · Phase 15
+
+After the forest matures, open Expeditions → Mars → Outer system. Build Argo with 80 ore and 30 water. The shipyard and mining flights protect the crew’s 12 water reserve. Mine Psyche and Ceres once each for the minimum transfer cargo. Extra trips give the new colony a head start. Argo relocates permanently to Callisto and spends 40 metal and 40 ice landing.
+
+Build the foundry and ice works in either order. Add the garden habitat and bring six settlers. Choose between shipping research samples and refueling the lunar depot. Collect samples from Callisto. Argo appears in Fleet, and automated flights and local production continue offline.
+
 ## Historical version 0.2 guide
 
 Version 0.2 combines the full-screen flight simulator with an isometric Earth launch site, three repeatable contracts, and a persistent upgrade economy. New programs begin at Earth range. An existing v0.1 program resumes in its saved flight or map view. Tap the building icon beside the vehicle name to visit the site.

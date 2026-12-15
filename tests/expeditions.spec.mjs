@@ -66,10 +66,12 @@ test("Pathfinder saves an entry checkpoint and lands on Mars",async({page})=>{
   await expect(page.locator(".pathfinder")).toContainText("80 depot fuel");
   const data=await page.evaluate(()=>JSON.parse(localStorage.getItem("apogee-v1:/apogee/")));
   expect(data.program.frontier.mars.pathfinder.stage).toBe("cruise");
-  await page.clock.install();
+  let epoch=await page.evaluate(()=>Date.now());
+  await page.clock.setFixedTime(new Date(epoch));
   async function away(ms){
     await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
-    await page.clock.fastForward(ms);
+    epoch+=ms;
+    await page.clock.setFixedTime(new Date(epoch));
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
   }
   await away(33000);
@@ -116,4 +118,36 @@ test("terraform an existing settlement and restore a mature forest after reload"
   expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
   await tap("Mars overview");
   await expect(page.locator(".expeditions")).toContainText("+60/h");
+});
+
+test("build Argo, mine both bodies, settle Callisto and export samples",async({page})=>{
+  await start(page,s=>{
+    s.view="lunar";
+    const f=s.program.frontier=frontier();
+    Object.assign(f.mars,{surveyed:true,station:1,pathfinder:{stage:"surface",remaining:0,fast:false,speed:62,heat:80,angle:12,impact:2,
+      ore:120,water:120,time:0,array:true,drill:true,habitat:true,crew:true,climate:{completed:5,remaining:0,rapid:false}}});
+  });
+  const tap=name=>btn(page,name).click();
+  let time=await page.evaluate(()=>Date.now());
+  await page.clock.setFixedTime(new Date(time));
+  async function away(seconds){
+    await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+    time+=seconds*1000;
+    await page.clock.setFixedTime(new Date(time));
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  }
+  await tap("Expeditions");await tap("Outer system · Build Argo");await tap("Build Argo");
+  await tap("Mine Psyche · 60s");
+  await tap("Mars overview");await tap("Fleet");
+  await expect(page.locator(".exp-summary")).toContainText("1/4 active");
+  await tap("Mine Psyche");await away(61);
+  await tap("Mine Ceres · 90s");await away(91);
+  await tap("Fly to Callisto · 3 min");await away(820);
+  await tap("Build · 40 metal + 10 ice");await tap("Build · 20 metal + 30 ice");await away(400);
+  await tap("Build · 60 metal + 50 ice");await tap("Bring six settlers · 40 ice · 2 min");await away(121);
+  await tap("Send samples · +24 RD");await away(121);
+  await page.reload();await tap("Expeditions");await tap("Outer system · Callisto");
+  await expect(page.locator(".outer")).toContainText("Independent colony");
+  await tap("Collect 24/72 RD");
+  expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
 });

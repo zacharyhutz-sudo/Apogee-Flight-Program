@@ -36,7 +36,9 @@ Utopia Planitia has a fixed landing site with a rover, solar field, ice drill an
 
 **Terraforming · Phase 14, Utopia.** Five timed projects restore one basin. Pressure and warming precede meltwater, fertile soil and forest cover. Players trade local supplies for speed while preserving the crew water reserve. Research increases when the forest matures, including partial intervals during offline catch-up. Both the surface illustration and orbital chart change. The climate model uses scripted, bounded targets on a compressed clock. Settlers still need sealed habitats. Future work can add atmospheric composition, independent ecosystem dynamics and multiple sites.
 
-**Outer system and beyond · Phases 15–16.** Asteroid industry, ocean moons, orbital cities and trade precede generation ships and seeded star systems. Give each expedition a purpose tied to the civilization that launches it.
+**Outer system · Phase 15.** Utopia builds Argo after the forest matures. The player decides how much metal and ice to gather before permanently moving the ship to Callisto. Rovers support construction even after a minimum cargo transfer. The player chooses which industry to develop first. A garden habitat supports six settlers and unlocks research shipments and fuel exports to lunar orbit. The model abstracts food and air recycling. Argo uses compressed automated routes and shares depot reservations with Atlas.
+
+**Beyond · Phase 16.** Build toward orbital cities, generation ships and seeded star systems. Give each expedition a purpose tied to the civilization that launches it.
 
 ## Engineering checks
 

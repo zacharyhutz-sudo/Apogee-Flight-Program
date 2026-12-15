@@ -1,3 +1,5 @@
+import { OuterSystem } from "./Outer";
+import { jobs, unlocked } from "../program/outer";
 import { conditions } from "../program/climate";
 import { MarsFlight } from "./MarsFlight";
 import { useState } from "react";
@@ -60,6 +62,7 @@ function status(t:Trip) {
 
 export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
   const p=m.mission.program, f=p.frontier??frontier(), mars=f.mars;
+  const [outer,showOuter]=useState(false);
   const [flying,showFlight]=useState(false);
   const [tab,select]=useState<"Routes"|"Fleet"|"Mars">(mars.pathfinder?"Mars":"Routes");
   const surveying=!mars.surveyed && f.fleet.some(t=>t?.route==="survey");
@@ -72,15 +75,17 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
   const {cost,issue,slot}=quote(p,{route,count});
   const r=routes[route], tanker=route==="tanker", next=stations[mars.station];
   const waiting=f.fleet.some(t=>t?.phase==="docked");
-  const inflight=f.fleet.filter(Boolean).length;
+  const argo=f.outer?.trip;
+  const inflight=f.fleet.filter(Boolean).length+Number(!!argo);
   function pick(key:Route){choose(key);setCount(1);notify("");select("Routes")}
+  if(outer && unlocked(f))return <OuterSystem m={m} back={()=>showOuter(false)}/>;
   if(flying && mars.station)return <MarsFlight m={m} back={()=>showFlight(false)}/>;
   return <section className="expeditions">
     <div className="exp-nav">
     <SystemMap state={f}/>
     <div className="exp-summary">
       <span><Fuel size={15}/> {f.depot}/{depotCap} fuel</span>
-      <span><Orbit size={15}/> {inflight}/3 active</span>
+      <span><Orbit size={15}/> {inflight}/{f.outer?4:3} active</span>
     </div>
     <div className="exp-tabs">{(["Routes","Fleet","Mars"] as const).map(key=>
       <button key={key} aria-pressed={tab===key} onClick={()=>{select(key);notify("")}}>{key}{key==="Fleet"&&waiting?" !":""}</button>)}</div>
@@ -112,6 +117,10 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
       <small>Automated trips use compressed time. Add 30s for return after each delivery. Orders run offline and leave your piloted flight untouched.</small>
     </>}
     {tab==="Fleet" && <>
+      {f.outer&&<article>
+        <header>Argo<b>{argo?clock(argo.left):"Ready"}</b></header>
+        <button onClick={()=>{notify("");showOuter(true)}}>{argo?jobs[argo.job].name:f.outer.landed?"Visit Callisto":"Open asteroid belt"}</button>
+      </article>}
       {ships.map((name,i)=>{
         const t=f.fleet[i];
         return <article key={name}>
@@ -133,6 +142,7 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
         <small>{f.deliveries} freight deliveries · {mars.pathfinder?.crew?"4 settlers":"Robotic operations"}</small>
       </article>
       {!!mars.station && <button className="primary" onClick={()=>{notify("");showFlight(true)}}>{mars.pathfinder?.stage==="surface"?"Visit Mars settlement":mars.pathfinder?"Resume Pathfinder":"Fly Pathfinder to Mars"}</button>}
+      {unlocked(f)&&<button onClick={()=>showOuter(true)}>Outer system · {f.outer?.landed?"Callisto":f.outer?"Argo":"Build Argo"}</button>}
       {!!mars.station && <button onClick={()=>notify(m.runExpedition("collect")||"Research transferred to Earth.")} disabled={mars.data<1}>
         Collect {Math.floor(mars.data)}/{dataCap} RD · +{scienceRate(f)}/h</button>}
       {next && <article>
