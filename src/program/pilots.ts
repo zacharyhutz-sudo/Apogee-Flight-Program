@@ -2,7 +2,12 @@ import { clamp } from "../sim/flight.ts";
 
 export type PilotRarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 export type PilotStatus = "ready" | "flying" | "stranded";
-export type DutyStation = "foundry" | "lab" | "office";
+export const MOON_DUTIES = ["mining", "refining", "research"] as const;
+export type MoonDuty = typeof MOON_DUTIES[number];
+export type DutyStation = "foundry" | "lab" | "office" | MoonDuty;
+export function moonDuty(duty?: DutyStation): duty is MoonDuty {
+  return MOON_DUTIES.some(station => station === duty);
+}
 export type PilotPerkId =
   | "iron_canopy"
   | "lunar_pathfinder"
@@ -401,7 +406,7 @@ export function isValidCrewState(value: unknown): value is CrewState {
       p.stars >= 1 &&
       p.stars <= MAX_PILOT_STARS &&
       (p.status === "ready" || p.status === "flying" || p.status === "stranded") &&
-      (p.duty === undefined || p.duty === "foundry" || p.duty === "lab" || p.duty === "office") &&
+      (p.duty === undefined || p.duty === "foundry" || p.duty === "lab" || p.duty === "office" || moonDuty(p.duty)) &&
       natural(p.missionsFlown)
     );
   });

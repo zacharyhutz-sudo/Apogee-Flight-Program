@@ -1,3 +1,4 @@
+import { moonDuty } from "../program/pilots";
 import { useState } from "react";
 import { Coins, Flame, ShieldAlert, Sparkles, Star, Users } from "lucide-react";
 import {
@@ -226,7 +227,7 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
                     <span className="pilot-status-tag" data-status={owned.status}>
                       {owned.status === "ready"
                         ? owned.duty
-                          ? `Duty: ${owned.duty}`
+                          ? `${moonDuty(owned.duty)?"Moon":"Duty"}: ${owned.duty}`
                           : "Ready"
                         : owned.status === "flying"
                           ? "In Flight"
@@ -285,7 +286,7 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
 
               {posting && owned.status==="ready" && <div className="duty-preview">
                 <strong>{posting.label} · {posting.effect} {Math.round((bonus??0)*100)}%</strong>
-                <p>{replaced ? "Replaces "+PILOT_BY_ID[replaced.id].callsign+". " : ""}{owned.duty?"Leaves "+DUTY_LABELS.find(d=>d.id===owned.duty)?.label+".":""}</p>
+                <p>{replaced ? "Replaces "+PILOT_BY_ID[replaced.id].callsign+". " : ""}{owned.duty?"Leaves "+(DUTY_LABELS.find(d=>d.id===owned.duty)?.label ?? "lunar "+owned.duty)+".":""}</p>
                 <button className="primary" onClick={()=>{handleDuty(owned.id,posting.id);previewDuty(null)}}>Assign {def.callsign}</button>
                 <button onClick={()=>previewDuty(null)}>Cancel</button>
               </div>}

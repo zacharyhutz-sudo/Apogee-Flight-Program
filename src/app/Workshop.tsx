@@ -1,3 +1,4 @@
+import { moonDuty } from "../program/pilots";
 import {
   useEffect,
   useMemo,
@@ -2218,7 +2219,7 @@ export function Workshop({
                           return (
                             <option key={owned.id} value={owned.id}>
                               “{def.callsign}” {def.name} · Lv {owned.level}{" "}
-                              {RARITY_META[def.rarity].label}
+                              {RARITY_META[def.rarity].label}{moonDuty(owned.duty) ? " · Leaves lunar "+owned.duty : ""}
                             </option>
                           );
                         })}

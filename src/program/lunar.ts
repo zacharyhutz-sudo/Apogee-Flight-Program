@@ -1,3 +1,4 @@
+import { crewDutyBonus, moonDuty, type CrewState, type MoonDuty } from "./pilots.ts";
 import { clamp } from "../sim/flight.ts";
 
 export type LunarKind =
@@ -6,7 +7,8 @@ export type LunarKind =
   | "extractor"
   | "isru"
   | "refuel"
-  | "science";
+  | "science"
+  | "habitat";
 
 export interface LunarFacilityDef {
   name: string;
@@ -94,6 +96,16 @@ export const LUNAR_FACILITIES: Record<LunarKind, LunarFacilityDef> = {
       { ore: 2800, ice: 1900 },
     ],
   },
+  habitat: {
+    name: "Crew Habitat",
+    shortName: "Habitat",
+    role: "Houses pilots assigned to lunar production",
+    powerDelta: [-6, -8, -10, -12],
+    costs: [
+      { ore: 100, ice: 60 }, { ore: 260, ice: 160 },
+      { ore: 700, ice: 460 }, { ore: 1800, ice: 1100 },
+    ],
+  },
 };
 
 export const LUNAR_KINDS = Object.keys(LUNAR_FACILITIES) as LunarKind[];
@@ -115,6 +127,7 @@ export const LUNAR_PLOTS: Record<LunarKind, LunarTile> = {
   isru: { x: 1, y: 5 },
   refuel: { x: 5, y: 4 },
   science: { x: 5, y: 2 },
+  habitat: { x: 3, y: 5 },
 };
 
 export function lunarTerrain({ x, y }: LunarTile) {
@@ -284,43 +297,29 @@ export function lunarLaunchIssue(c: LunarColony) {
   return "";
 }
 
-export function tickLunarColony(c: LunarColony, dtSec: number): string {
+export function tickLunarColony(c: LunarColony, dtSec: number, crew?: CrewState): string {
   if (!c.unlocked || !Number.isFinite(dtSec) || dtSec <= 0) return "";
   const deficit = lunarPowerBalance(c).net < 0;
   c.powerAlert = deficit ? "Lunar outpost power deficit." : "";
-  const caps = lunarCaps(c);
-  if (lunarNeedsSurvey(c)) {
-    c.hoppers.ore = Math.min(caps.hopperOre, c.hoppers.ore + 15 * dtSec / 3600);
-    c.hoppers.ice = Math.min(caps.hopperIce, c.hoppers.ice + 20 * dtSec / 3600);
+  const output = lunarProduction(c, crew);
+  const hours = dtSec / 3600;
+  for (const key of ["ore", "ice", "research"] as const) {
+    const { amount, capacity, hourly } = output[key];
+    if (hourly > 0) c.hoppers[key] = Math.min(capacity, amount + hourly * hours);
   }
-  if (deficit) return c.powerAlert;
-  const extLv = lunarLevel(c, "extractor");
-  const isruLv = c.buildings.find(b => b.kind === "isru")?.standby ? 0 : lunarLevel(c, "isru");
-  const sciLv = c.buildings.find(b => b.kind === "science")?.standby ? 0 : lunarLevel(c, "science");
-
-  if (extLv > 0) {
-    c.hoppers.ore = clamp(c.hoppers.ore + (ORE_RATE[extLv] / 3600) * dtSec, 0, caps.hopperOre);
-    c.hoppers.ice = clamp(c.hoppers.ice + (ICE_RATE[extLv] / 3600) * dtSec, 0, caps.hopperIce);
-  }
-  if (isruLv > 0 && c.waterIce > 0) {
-    const prod = Math.max(0, Math.min(caps.hopperProp - c.hoppers.propellant, ISRU_RATE[isruLv] * dtSec / 3600));
+  const fuel = output.propellant;
+  if (fuel.hourly > 0) {
+    const prod = Math.min(fuel.capacity - fuel.amount, fuel.hourly * hours);
     const iceNeeded = prod * ICE_PER_PROP;
     const scale = Math.min(1, c.waterIce / Math.max(1e-6, iceNeeded));
     c.waterIce = Math.max(0, c.waterIce - iceNeeded * scale);
     c.hoppers.propellant = clamp(
       c.hoppers.propellant + prod * scale,
       0,
-      caps.hopperProp,
+      fuel.capacity,
     );
   }
-  if (sciLv > 0) {
-    c.hoppers.research = clamp(
-      c.hoppers.research + (SCI_RATE[sciLv] / 3600) * dtSec,
-      0,
-      caps.hopperResearch,
-    );
-  }
-  return "";
+  return c.powerAlert;
 }
 
 export function lunarUpgradePreview(c: LunarColony, kind: LunarKind) {
@@ -337,6 +336,11 @@ export function lunarUpgradePreview(c: LunarColony, kind: LunarKind) {
   if (!c.unlocked) issues.push("Land on the Moon to establish the outpost");
   if (!cost) issues.push("Maximum level reached");
   else {
+    if (kind === "habitat" && !level) {
+      if (lunarLevel(c,"hub") < 2) issues.push("Requires Hub Lv 2");
+      if (!lunarLevel(c,"extractor")) issues.push("Build an extractor first");
+      if (lunarLevel(c,"solar") < 2) issues.push("Requires Solar Lv 2");
+    }
     if (kind !== "hub" && level + 1 > lunarLevel(c, "hub")) issues.push(`Requires Hub Lv ${level + 1}`);
     if (c.exoticOre < cost.ore) issues.push(`${Math.ceil(cost.ore - c.exoticOre)} more ore`);
     if (c.waterIce < cost.ice) issues.push(`${Math.ceil(cost.ice - c.waterIce)} more ice`);
@@ -416,26 +420,29 @@ export function collectAllLunar(c: LunarColony) {
   };
 }
 
-export function lunarProduction(c: LunarColony) {
+export function lunarProduction(c: LunarColony, crew?: CrewState) {
   const caps = lunarCaps(c);
   const survey = lunarNeedsSurvey(c);
   const outage = lunarPowerBalance(c).net < 0;
   const active = (kind: LunarKind) => outage || c.buildings.find(b => b.kind === kind)?.standby
     ? 0 : lunarLevel(c, kind);
   const mining = active("extractor");
+  const boost = (base: number, duty: MoonDuty) =>
+    base && crew ? +(base * (1 + lunarBonus(c, crew, duty))).toFixed(2) : base;
   const rate = (amount: number, capacity: number, hourly: number) => ({
     amount, capacity, hourly: amount >= capacity ? 0 : hourly,
   });
   return {
-    ore: rate(c.hoppers.ore, caps.hopperOre, survey ? 15 : ORE_RATE[mining]),
-    ice: rate(c.hoppers.ice, caps.hopperIce, survey ? 20 : ICE_RATE[mining]),
-    propellant: rate(c.hoppers.propellant, caps.hopperProp, c.waterIce > 0 ? ISRU_RATE[active("isru")] : 0),
-    research: rate(c.hoppers.research, caps.hopperResearch, SCI_RATE[active("science")]),
+    ore: rate(c.hoppers.ore, caps.hopperOre, survey ? 15 : boost(ORE_RATE[mining], "mining")),
+    ice: rate(c.hoppers.ice, caps.hopperIce, survey ? 20 : boost(ICE_RATE[mining], "mining")),
+    propellant: rate(c.hoppers.propellant, caps.hopperProp, c.waterIce > 0 ? boost(ISRU_RATE[active("isru")], "refining") : 0),
+    research: rate(c.hoppers.research, caps.hopperResearch, boost(SCI_RATE[active("science")], "research")),
   };
 }
 
 export function lunarBenefit(kind: LunarKind, level: number) {
   switch (kind) {
+    case "habitat": return level === 4 ? "3 berths · +5 percentage points per staffed facility" : level + (level === 1 ? " crew berth" : " crew berths");
     case "extractor": return `${ORE_RATE[level]} ore/h · ${ICE_RATE[level]} ice/h`;
     case "isru": return `${ISRU_RATE[level]} propellant/h · uses ${+(ISRU_RATE[level]*ICE_PER_PROP).toFixed(2)} ice/h`;
     case "science": return `${SCI_RATE[level]} RD/h`;
@@ -452,6 +459,8 @@ export function lunarSuggestion(c: LunarColony): [LunarKind, string] | undefined
   if (net < 0 && recovery) return [recovery.kind,"Use standby to restore power."];
   if (!level("extractor") && lunarNeedsSurvey(c)) return ["hub","Collect survey samples to fund your extractor."];
   if (!level("extractor")) return ["extractor","Start mining ore and water ice."];
+  if (!level("habitat") && level("hub") >= 2 && level("solar") >= 2 && net >= 6)
+    return ["habitat","Build crew quarters to start a settlement."];
   const next = (["isru", "refuel", "science"] as const).find(kind=>!level(kind));
   if (net < 0 || (next && net + LUNAR_FACILITIES[next].powerDelta[0] < 0)) {
     if (level("solar") < level("hub")) return ["solar","Add power for the next facility."];
@@ -459,4 +468,42 @@ export function lunarSuggestion(c: LunarColony): [LunarKind, string] | undefined
   }
   if (next) return [next,LUNAR_FACILITIES[next].role];
   if (level("hub") < 4) return ["hub","Expand storage and raise the facility level limit."];
+}
+
+export const lunarPosts = {
+  mining: {tier:1, kind: "extractor", label: "Mining", output: "ore & ice"},
+  refining: {tier:2, kind: "isru", label: "Refining", output: "propellant"},
+  research: {tier:3, kind: "science", label: "Research", output: "research data"},
+} as const;
+
+type Tier = {name: string; requirements: [LunarKind,number][]; reward: string};
+export const colonyTiers: Tier[] = [
+  {name:"Outpost", requirements:[], reward:"Surface operations"},
+  {name:"Settlement", requirements:[["extractor",1],["hub",2],["solar",2],["habitat",1]], reward:"Mining duty"},
+  {name:"Industrial", requirements:[["isru",1]], reward:"Refining duty"},
+  {name:"Research", requirements:[["science",1]], reward:"Research duty"},
+  {name:"Spaceport", requirements:[["hub",3],["habitat",3],["refuel",2]], reward:"+10 percentage points per staffed facility"},
+];
+
+export function colonyTier(c: LunarColony) {
+  const missing = colonyTiers.findIndex(t=>t.requirements.some(([kind,level])=>lunarLevel(c,kind)<level));
+  return (missing < 0 ? colonyTiers.length : missing) - 1;
+}
+
+export function berths(c: LunarColony) {
+  return Math.min(3,lunarLevel(c,"habitat"));
+}
+
+export function lunarDutyIssue(c: LunarColony, crew: CrewState, id:string, duty:MoonDuty) {
+  const tier = lunarPosts[duty].tier;
+  if (!c.unlocked || colonyTier(c)<tier) return "Reach " + colonyTiers[tier].name + " to unlock this post.";
+  if (c.buildings.find(b=>b.kind===lunarPosts[duty].kind)?.standby) return "Power on the facility first.";
+  const others = crew.pilots.filter(p=>p.id!==id && moonDuty(p.duty) && p.duty!==duty);
+  return others.length >= berths(c) ? "Upgrade the Habitat or release a pilot." : "";
+}
+
+export function lunarBonus(c: LunarColony, crew: CrewState, duty: MoonDuty) {
+  const base = crewDutyBonus(crew,duty);
+  if (!base || !berths(c)) return 0;
+  return base + (colonyTier(c)===4 ? .10 : 0) + (lunarLevel(c,"habitat")===4 ? .05 : 0);
 }

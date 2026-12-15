@@ -1,3 +1,5 @@
+import { moonDuty } from "./pilots.ts";
+import { lunarDutyIssue } from "./lunar.ts";
 import {
   AIR,
   initial,
@@ -758,6 +760,10 @@ export function assignPilotDuty(
   const pilot = crew.pilots.find((x) => x.id === pilotId);
   if (!pilot) return "Pilot not found.";
   if (pilot.status !== "ready") return "Only ready pilots can take base duty.";
+  if (moonDuty(station)) {
+    const issue = lunarDutyIssue(p.lunar, crew, pilotId, station);
+    if (issue) return issue;
+  }
   if (station) {
     for (const other of crew.pilots) {
       if (other.duty === station && other.id !== pilotId) delete other.duty;
@@ -1156,7 +1162,7 @@ export function applyOfflineProgress(state: Program, nowMs: number) {
   const nextP = clamp(curP + (getPropellantRatePerHour(state) / 3600) * elapsedSec, 0, hopperCaps.propellant);
   const nextLunar = structuredClone(state.lunar);
   if (nextLunar && nextLunar.unlocked) {
-    tickLunarColony(nextLunar, elapsedSec);
+    tickLunarColony(nextLunar, elapsedSec, state.crew);
   }
   const nextState: Program = {
     ...state,
@@ -1252,7 +1258,7 @@ export function tickEconomy(p: Program, dtSimSec: number) {
   p.collectors = next.collectors;
   p.simTimeSec = next.simTimeSec;
   p.elapsed = next.elapsed;
-  tickLunarColony(p.lunar, dtSimSec);
+  tickLunarColony(p.lunar, dtSimSec, p.crew);
 }
 
 export function costShortfall(state: Program, cost: Cost): string {

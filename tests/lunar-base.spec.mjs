@@ -184,3 +184,31 @@ test("production, bulk collection, grid inspection and standby survive reload",a
   expect(p.lunar.exoticOre).toBe(87);
   expect(p.lunar.waterIce).toBe(65);
 });
+
+test("build a habitat, post a pilot and release them after reloading",async({page})=>{
+  await seed(page,s=>{
+    s.view="lunar";
+    const c=s.program.lunar;
+    unlockLunarColony(c);
+    c.buildings=[{kind:"hub",level:2},{kind:"solar",level:2},{kind:"extractor",level:1}];
+    Object.assign(c,{exoticOre:700,waterIce:600});
+  });
+  const tap=name=>page.getByRole("button",{name,exact:true}).click();
+  await tap("Colony progress and crew");
+  await page.locator(".tier-goal").filter({hasText:"Habitat"}).click();
+  await tap("Place facility");
+  await tap("Confirm placement");
+  await expect(page.locator('[data-expansion="habitat"]')).toBeVisible();
+  await tap("Close lunar facility");
+  await tap("Colony progress and crew");
+  await tap("Lunar crew");
+  await tap("Assign +5%");
+  await expect(page.locator(".colony-banner")).toContainText("1/1");
+  await page.reload();
+  await expect(page.getByLabel("Exotic Ore production")).toContainText("+63/h");
+  await tap("Colony progress and crew");
+  await tap("Lunar crew");
+  await page.getByRole("button",{name:/Release/}).click();
+  await tap("Close dialog");
+  await expect(page.getByLabel("Exotic Ore production")).toContainText("+60/h");
+});

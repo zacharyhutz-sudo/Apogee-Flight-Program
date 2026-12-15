@@ -1,3 +1,5 @@
+import { moonDuty } from "../program/pilots.ts";
+
 import { readTrace, type Sample } from "../sim/recorder.ts";
 import {
   CONTRACTS,
@@ -15,7 +17,7 @@ import {
   type Kind,
   type Program,
 } from "../program/program.ts";
-import { initialLunarColony, LUNAR_FACILITIES, normalizeLunarPlots } from "../program/lunar.ts";
+import { berths, colonyTier, lunarPosts, initialLunarColony, LUNAR_FACILITIES, normalizeLunarPlots } from "../program/lunar.ts";
 import { starterBlueprints } from "../program/workshop.ts";
 import {
   R,
@@ -384,6 +386,15 @@ export function validate(raw: unknown): Snapshot {
     new Set(lunar.buildings.map(b => b.kind)).size !== lunar.buildings.length
   ) return invalid();
   normalizeLunarPlots(lunar);
+  // A stale posting should never block recovery of the rest of a program.
+  const posts = new Set<string>();
+  for (const pilot of program.crew?.pilots ?? []) {
+    if (!moonDuty(pilot.duty)) continue;
+    const needed = lunarPosts[pilot.duty].tier;
+    if (!lunar.unlocked || pilot.status !== "ready" || posts.has(pilot.duty) ||
+        posts.size >= berths(lunar) || colonyTier(lunar) < needed) delete pilot.duty;
+    else posts.add(pilot.duty);
+  }
   program.warpAlert = "";
   if (f.launchOrigin !== "moon" && f.launchOrigin !== "earth") delete f.launchOrigin;
   const result = f.completion;

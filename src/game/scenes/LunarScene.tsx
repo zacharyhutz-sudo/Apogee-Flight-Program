@@ -1,3 +1,4 @@
+import { LunarExpansion } from "./LunarExpansion";
 import { LunarTerrain, servicePath } from "./LunarDetails";
 import { useEffect, useRef } from "react";
 import {
@@ -121,10 +122,13 @@ export function LunarScene(props: Props) {
         style={{offsetPath:`path("${servicePath(hub.tile,destination.tile)}")`,offsetRotate:"0deg"}}/>}
       {buildings.map(b => <div key={b.kind} className={`moon-sprite facility-${b.kind}${b.standby ? " standby" : ""}`}
         style={sprite(8 + LUNAR_KINDS.indexOf(b.kind), b.tile)}>
+          <LunarExpansion kind={b.kind} level={b.level}/>
           {!b.standby && (props.powered || b.kind==="solar") && <i className="facility-light"/>}
       </div>)}
       {props.placing && props.selected && <div className="moon-sprite ghost"
-        style={sprite(8 + LUNAR_KINDS.indexOf(props.placing), props.selected)} />}
+        style={sprite(8 + LUNAR_KINDS.indexOf(props.placing), props.selected)}>
+          <LunarExpansion kind={props.placing} level={buildings.find(b=>b.kind===props.placing)?.level ?? 1}/>
+      </div>}
       {!props.placing && buildings.map(b => {
         const at = project(b.tile.x, b.tile.y);
         if(props.grid){

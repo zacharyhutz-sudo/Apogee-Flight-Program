@@ -1,8 +1,10 @@
+import { ColonyPanel } from "./ColonyPanel";
+import { colonyTier, colonyTiers } from "../program/lunar";
 import { LunarProduction } from "./LunarProduction";
 import "./outpost.css";
 import { useState, useEffect } from "react";
 import {
-  PackageCheck, Building2, Droplets, Flame, FlaskConical, Gem, List, Move, Rocket, Sun, TriangleAlert, X, Zap,
+  House, Users, PackageCheck, Building2, Droplets, Flame, FlaskConical, Gem, List, Move, Rocket, Sun, TriangleAlert, X, Zap,
 } from "lucide-react";
 import {
   LUNAR_FACILITIES, LUNAR_KINDS, LUNAR_SIZE, freeLunarPlot, lunarCanStandby, lunarCaps, lunarDraw,
@@ -15,7 +17,7 @@ import { BaseNavigator, type BaseDestination } from "./BaseNavigator";
 import { Dialog } from "./Dialog";
 import { hasResumableFlight, type useMission } from "./useMission";
 
-const icons = { hub: Building2, solar: Sun, extractor: Gem, isru: Flame, refuel: Rocket, science: FlaskConical };
+const icons = { habitat: House, hub: Building2, solar: Sun, extractor: Gem, isru: Flame, refuel: Rocket, science: FlaskConical };
 const signed = (power: number) => power >= 0 ? `+${power}` : String(power);
 
 export function LunarSite({ mission: m, bases, onBase }: {
@@ -26,7 +28,8 @@ export function LunarSite({ mission: m, bases, onBase }: {
   const c = m.mission.program.lunar;
   const power = lunarPowerBalance(c);
   const caps = lunarCaps(c);
-  const output = lunarProduction(c);
+  const tier = colonyTier(c);
+  const output = lunarProduction(c, m.mission.program.crew);
   const suggestion = lunarSuggestion(c);
   const [receipt, setReceipt] = useState(0);
   useEffect(() => {
@@ -35,7 +38,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     return () => clearTimeout(timer);
   }, [receipt]);
   const [grid, setGrid]=useState(false);
-  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | null>(null);
+  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | "colony" | null>(null);
   const [selected, setSelected] = useState<LunarKind>();
   const [placement, setPlacement] = useState<{ kind: LunarKind; tile: LunarTile; from?: LunarTile }>();
   const [message, setMessage] = useState("");
@@ -102,6 +105,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     }
     setPlacement(undefined);
     inspect(kind);
+    if (colonyTier(c)>tier) setMessage("Reached "+colonyTiers[colonyTier(c)].name+" · "+colonyTiers[colonyTier(c)].reward);
   }
   function toggleStandby(kind: LunarKind, standby: boolean) {
     const issue = m.editLunarFacility({ kind, standby });
@@ -141,12 +145,13 @@ export function LunarSite({ mission: m, bases, onBase }: {
         </button>)}
         <button className={`res-pill lunar-resource lunar-power${power.net < 0 ? " deficit" : ""}`}
           onClick={() => setModal("power")} aria-label={`Power balance ${signed(power.net)}`} title="Power details">
-          <span><Zap size={14} /><small>Power</small></span><strong>{signed(power.net)}</strong><small>{power.consumed}/{power.produced} used</small>
+          <span><Zap size={14} /><small>Power</small></span><strong>{signed(power.net)}</strong><small>{power.consumed}/{power.produced}</small>
         </button>
       </header>
 
       <div className="lunar-tools">
         <BaseNavigator bases={bases} current="sol/moon" visit={onBase} />
+        {!placement && <button className="colony-open" title="Colony progress and crew" aria-label="Colony progress and crew" onClick={()=>setModal("colony")}><Users size={16}/>{colonyTiers[tier].name}</button>}
         <button className="lunar-facilities-btn" aria-label="Inspect Moon facilities" onClick={() => setModal("inspect")}><List /></button>
       </div>
 
@@ -209,7 +214,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
           {preview.cost && <button className="primary" disabled={preview.issues.length > 0} onClick={() => {
             if (installed) {
               const issue = m.upgradeLunarFacility(selected, undefined, installed.level);
-              setMessage(issue || `${current.shortName} upgraded`);
+              setMessage(issue || (colonyTier(c)>tier ? "Reached "+colonyTiers[colonyTier(c)].name : `${current.shortName} upgraded`));
             } else beginPlacement(selected);
           }}>{installed ? "Upgrade" : "Place facility"}</button>}
           {selected === "refuel" && !launchIssue && <button onClick={launch}><Rocket size={16} />Launch</button>}
@@ -234,8 +239,11 @@ export function LunarSite({ mission: m, bases, onBase }: {
       </footer>
     </div>
 
+    {modal === "colony" && <Dialog title="Lunar colony" close={()=>setModal(null)}>
+      <ColonyPanel m={m} inspect={inspect}/>
+    </Dialog>}
     {modal === "production" && <Dialog title="Lunar production" close={()=>setModal(null)}>
-      <LunarProduction colony={c} ready={ready} collect={()=>collect("all")}/>
+      <LunarProduction output={output} colony={c} ready={ready} collect={()=>collect("all")}/>
     </Dialog>}
     {(modal === "facilities" || modal === "inspect") && <Dialog
       title={modal === "inspect" ? "Installed facilities" : "Lunar facilities"} close={() => setModal(null)}>

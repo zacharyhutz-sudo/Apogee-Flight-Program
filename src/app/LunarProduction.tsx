@@ -5,10 +5,10 @@ function duration(hours: number) {
   return minutes < 60 ? minutes + "m" : Math.floor(minutes / 60) + "h " + minutes % 60 + "m";
 }
 
-export function LunarProduction({ colony, collect, ready }: {
-  colony: LunarColony; collect: () => void; ready: boolean;
+export function LunarProduction({ output, colony, collect, ready }: {
+  output: ReturnType<typeof lunarProduction>; colony: LunarColony; collect: () => void; ready: boolean;
 }) {
-  const output = lunarProduction(colony);
+
   const names = { ore: "Exotic ore", ice: "Water ice", propellant: "Propellant", research: "Research data" };
   return <section className="lunar-output">
     <p>Collect from each facility into storage. Research goes straight to your program.</p>
