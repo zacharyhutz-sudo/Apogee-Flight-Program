@@ -52,3 +52,41 @@ test("build a station with delivered materials and retain it after reload",async
   await expect(page.locator(".expeditions")).toContainText("Ore 0/180");
   expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
 });
+
+test("Pathfinder saves an entry checkpoint and lands on Mars",async({page})=>{
+  await start(page,s=>{
+    s.view="lunar";
+    const f=s.program.frontier=frontier();
+    Object.assign(f.mars,{surveyed:true,station:1});
+    f.depot=240;
+  });
+  const tap=name=>btn(page,name).click();
+  await tap("Expeditions");await tap("Mars");await tap("Fly Pathfinder to Mars");
+  await tap("Express");await tap("Commit transfer");
+  await expect(page.locator(".pathfinder")).toContainText("80 depot fuel");
+  const data=await page.evaluate(()=>JSON.parse(localStorage.getItem("apogee-v1:/apogee/")));
+  expect(data.program.frontier.mars.pathfinder.stage).toBe("cruise");
+  await page.clock.install();
+  async function away(ms){
+    await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+    await page.clock.fastForward(ms);
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  }
+  await away(33000);
+  await tap("Begin entry");await tap("Enter atmosphere");
+  await page.reload();await tap("Expeditions");await tap("Mars");await tap("Resume Pathfinder");
+  const altitude=page.getByLabel("Ignition altitude");
+  await altitude.fill("400");
+  await tap("Execute landing burn");
+  await expect(page.locator(".pathfinder")).toContainText("Pathfinder landed");
+  await tap("Build Solar field");await tap("Build Ice drill");
+  await expect(page.locator(".pathfinder")).toContainText("Sealed habitat");
+  await away(150000);
+  await tap("Build Sealed habitat");await tap("Bring settlers");
+  await expect(page.locator(".pathfinder")).toContainText("4 settlers");
+  await away(350000);
+  await expect(page.locator(".pathfinder")).toContainText("Dust storm");
+  await tap("Mars overview");
+  await expect(page.locator(".expeditions")).toContainText("+36/h");
+  expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+});

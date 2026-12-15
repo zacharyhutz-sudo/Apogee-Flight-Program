@@ -27,3 +27,4 @@ dialog:has(.expeditions){width:min(460px,95vw)}
 }
 .lunar-game .lunar-hud .lunar-dock:has(button:nth-child(5)) {width:min(100%,390px)}
 @media(max-width:390px){.lunar-game .lunar-hud .lunar-dock button {font-size:10px}}
+.pathfinder input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(--teal);touch-action:pan-y}

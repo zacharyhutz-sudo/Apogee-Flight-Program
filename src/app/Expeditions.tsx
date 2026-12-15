@@ -1,3 +1,4 @@
+import { MarsFlight } from "./MarsFlight";
 import { useState } from "react";
 import { ArrowRight, Fuel, Orbit, Radio } from "lucide-react";
 import {
@@ -54,10 +55,12 @@ function status(t:Trip) {
 
 export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
   const p=m.mission.program, f=p.frontier??frontier(), mars=f.mars;
-  const [tab,select]=useState<"Routes"|"Fleet"|"Mars">("Routes");
+  const [flying,showFlight]=useState(false);
+  const [tab,select]=useState<"Routes"|"Fleet"|"Mars">(mars.pathfinder?"Mars":"Routes");
   const surveying=!mars.surveyed && f.fleet.some(t=>t?.route==="survey");
-  const supply=!f.fleet[0] && f.depot<(mars.surveyed?routes.freight.fuel:routes.survey.fuel);
-  const recommended=supply?"tanker":mars.surveyed?"freight":"survey";
+  const fuelTarget=mars.station && !mars.pathfinder ? 120 : mars.surveyed ? routes.freight.fuel : routes.survey.fuel;
+  const supply=!f.fleet[0] && f.depot<fuelTarget;
+  const recommended=supply || mars.station===stations.length?"tanker":mars.surveyed?"freight":"survey";
   const [route,choose]=useState<Route>(recommended);
   const [count,setCount]=useState(1);
   const [note,notify]=useState("");
@@ -66,6 +69,7 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
   const waiting=f.fleet.some(t=>t?.phase==="docked");
   const inflight=f.fleet.filter(Boolean).length;
   function pick(key:Route){choose(key);setCount(1);notify("");select("Routes")}
+  if(flying && mars.station)return <MarsFlight m={m} back={()=>showFlight(false)}/>;
   return <section className="expeditions">
     <div className="exp-nav">
     <SystemMap state={f}/>
@@ -121,8 +125,9 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
       <article>
         <header><Radio size={17}/> {mars.station?stations[mars.station-1].name:mars.surveyed?"Landing site mapped":"Survey required"}</header>
         <p>{worlds.mars.gravity} g · {worlds.mars.air} · {worlds.mars.resource}</p>
-        <small>{f.deliveries} freight deliveries · Robotic operations</small>
+        <small>{f.deliveries} freight deliveries · {mars.pathfinder?.crew?"4 settlers":"Robotic operations"}</small>
       </article>
+      {!!mars.station && <button className="primary" onClick={()=>{notify("");showFlight(true)}}>{mars.pathfinder?.stage==="surface"?"Visit Mars settlement":mars.pathfinder?"Resume Pathfinder":"Fly Pathfinder to Mars"}</button>}
       {!!mars.station && <button onClick={()=>notify(m.runExpedition("collect")||"Research transferred to Earth.")} disabled={mars.data<1}>
         Collect {Math.floor(mars.data)}/{dataCap} RD · +{scienceRate(f)}/h</button>}
       {next && <article>

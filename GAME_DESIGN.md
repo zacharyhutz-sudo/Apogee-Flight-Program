@@ -30,7 +30,9 @@ A player who once struggled to finance a launch should one day look back at Eart
 
 **Transport · next release.** Expand the world catalog and shared inventory model. Add independent orbital states, transfer windows, maneuver planning, rendezvous, docking ports, propellant exchange and control handoff between piloted craft. Replace abstract timings only where flight physics support the route. Keep existing automated routes and saved cargo recoverable.
 
-**Mars · Phase 13.** Manual transfers, entry, landing, a surface map, extraction, power, dust storms and sealed habitats. Carry forward survey data, shipments and the robotic station. Separate crew survival from long-term planetary engineering.
+**Mars · Phase 13, Pathfinder.** Building the survey station unlocks a dedicated lander. The player picks a compressed transfer window or an express departure, sets atmospheric entry angle and commands engine ignition. Flight checkpoints support free retries from entry. The model uses a fixed entry angle, exponential density, a heat index, chute braking and vertical powered descent. It does not model a free-flight heliocentric trajectory.
+
+Utopia Planitia has a fixed landing site with a rover, solar field, ice drill and sealed habitat. Local construction stores are separate from freight reserved for the robotic station. Dust interrupts the drill while the habitat has priority. Four settlers arrive by automated transfer and increase science output. The next surface expansion can add site selection, placement, crew assignments and food production. Preserve the settlement and its reserves through that transition.
 
 **Terraforming · Phase 14.** Simulate environmental change in a bounded planetary state. Begin with thermal balance, pressure and water. Introduce feedback between atmosphere, surface conditions and habitability. Reflect each stage in surface art and orbital views. Reward stable ecosystems and resilient settlements.
 

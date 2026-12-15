@@ -1,3 +1,4 @@
+import { advanceSurface, marsMission, validPathfinder, type MarsAction, type Pathfinder } from "./mars.ts";
 import type { Program } from "./program.ts";
 import { lunarLaunchIssue, lunarLevel } from "./lunar.ts";
 
@@ -14,14 +15,14 @@ export const routes = {
 } as const;
 export type Route = keyof typeof routes;
 export type Dispatch = {route:Route; count:number};
-export type ExpeditionAction = Dispatch | "station" | "collect";
+export type ExpeditionAction = Dispatch | MarsAction | "station" | "collect";
 type Phase = "ascent" | "docked" | "outbound" | "return";
 export interface Trip extends Dispatch {phase:Phase; remaining:number}
 export const ships = ["Atlas", "Kestrel", "Meridian"] as const;
 export interface Frontier {
   depot:number;
   fleet: (Trip|null)[];
-  mars:{surveyed:boolean; ore:number; ice:number; station:number; data:number};
+  mars:{pathfinder?:Pathfinder;surveyed:boolean; ore:number; ice:number; station:number; data:number};
   deliveries:number;
 }
 export function frontier(): Frontier {
@@ -32,7 +33,7 @@ export const stations = [
   {name:"Ice observatory", ore:180, ice:90, rate:24},
   {name:"Climate laboratory", ore:240, ice:120, rate:36},
 ] as const;
-export function scienceRate(f:Frontier){return stations[f.mars.station-1]?.rate ?? 0}
+export function scienceRate(f:Frontier){return (stations[f.mars.station-1]?.rate ?? 0)+(f.mars.pathfinder?.crew?24:0)}
 export const depotCap = 360;
 export const dataCap = 72;
 
@@ -71,6 +72,7 @@ export function quote(p: Program, {route,count}: Dispatch) {
 }
 
 export function expedition(p:Program, action:ExpeditionAction):string {
+  if(typeof action==="object" && "mars" in action)return marsMission(p,action);
   const state=p.frontier ?? frontier();
   const m=state.mars;
   if(action==="station"){
@@ -125,6 +127,7 @@ function resolve(f:Frontier){
 // Step to the next shared event, never past a tanker arrival or a docking.
 export function advanceFrontier(f:Frontier|undefined, seconds:number){
   if(!f || !Number.isFinite(seconds) || seconds<=0) return;
+  advanceSurface(f.mars.pathfinder,seconds);
   if(f.mars.station) f.mars.data=Math.min(dataCap,f.mars.data+seconds*scienceRate(f)/3600);
   if(!f.fleet.some(Boolean)) return;
   while(seconds>0){
@@ -139,6 +142,7 @@ export function advanceFrontier(f:Frontier|undefined, seconds:number){
 export function validFrontier(f:Frontier):boolean {
   if(!f || !Array.isArray(f.fleet) || f.fleet.length!==ships.length || !f.mars) return false;
   const m=f.mars;
+  if(m.pathfinder!==undefined && (!m.station || !validPathfinder(m.pathfinder)))return false;
   const natural=(n:number)=>Number.isSafeInteger(n) && n>=0;
   if(!natural(f.depot)||f.depot>depotCap||!natural(f.deliveries)||!natural(m.ore)||!natural(m.ice)||
     typeof m.surveyed!=="boolean"||!natural(m.station)||m.station>stations.length||!Number.isFinite(m.data)||m.data<0||m.data>dataCap||

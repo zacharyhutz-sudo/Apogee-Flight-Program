@@ -81,3 +81,53 @@ test("malformed timers, impossible routes and depot overbooking are blocked",()=
   p.frontier.fleet[1]={route:"survey",count:1,phase:"ascent",remaining:-1};
   assert.throws(()=>validate(s));
 });
+
+function marsReady(){
+  const s=ready(),f=s.program.frontier=frontier();
+  Object.assign(f.mars,{surveyed:true,station:1});
+  f.depot=240;
+  return s;
+}
+test("Pathfinder transfer, skip, heat, hard landing and retries preserve depot and pilot",()=>{
+  const s=marsReady(),p=s.program,f=p.frontier,flight=structuredClone(s.flight);
+  const cmd=(mars,value)=>expedition(p,{mars,fast:true,value});
+  assert.equal(cmd("depart"),"");
+  assert.ok(cmd("depart"));assert.ok(cmd("coast"));
+  advanceFrontier(f,30);
+  assert.equal(cmd("coast"),"");
+  for(const angle of [8,20,13]){
+    assert.equal(cmd("enter",angle),"");
+    if(angle===13)assert.equal(cmd("burn",300),"");
+    assert.equal(f.mars.pathfinder.stage,"lost");
+    assert.equal(cmd("retry"),"");
+  }
+  assert.ok(cmd("enter",NaN));
+  assert.equal(cmd("enter",12),"");
+  assert.equal(cmd("burn",400),"");
+  assert.equal(validate(s).program.frontier.mars.pathfinder.stage,"surface");
+  assert.equal(f.depot,80);
+  assert.deepEqual(s.flight,flight);
+  f.mars.pathfinder.water=-1;
+  assert.throws(()=>validate(s));
+});
+test("Mars colony keeps a storm reserve and produces the same water offline",()=>{
+  const s=marsReady(),p=s.program,f=p.frontier;
+  const cmd=(mars,value)=>expedition(p,{mars,fast:false,value});
+  assert.equal(cmd("depart"),"");
+  advanceFrontier(f,180);
+  for(const [action,value] of [["coast"],["enter",13],["burn",400],["array"],["drill"]])assert.equal(cmd(action,value),"");
+  assert.ok(cmd("habitat"));
+  advanceFrontier(f,121);
+  assert.equal(cmd("habitat"),"");
+  assert.ok(cmd("crew"));
+  advanceFrontier(f,9);
+  assert.equal(cmd("crew"),"");
+  assert.ok(cmd("crew"));
+  assert.equal(f.depot,40);
+  const online=structuredClone(f);
+  for(let i=0;i<2260;i++)advanceFrontier(online,1);
+  advanceFrontier(f,2260);
+  assert.ok(Math.abs(f.mars.pathfinder.water-online.mars.pathfinder.water)<1e-7);
+  assert.equal(f.mars.pathfinder.water,109);
+  assert.equal(validate(s).program.frontier.mars.pathfinder.crew,true);
+});

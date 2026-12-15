@@ -6,6 +6,12 @@ See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Phase 1
 
 Open More → Expeditions on Earth or Routes on the Moon. After lunar touchdown, supply the orbital depot with an Earth tanker, survey Mars from the Moon and send two freight loads to build a robotic station. Automated missions continue alongside the piloted vehicle and while away.
 
+## Pathfinder · Phase 13
+
+After building the survey station, open Expeditions → Mars → Fly Pathfinder to Mars. Keep the lunar pad powered. The next transfer window costs 120 depot fuel. Express costs 160 and gives you a narrower entry corridor. Review the predicted heat and touchdown speed before committing each command. Closing the panel saves your place. A failed approach can be retried from entry for free.
+
+After landing, build solar power, an ice drill and a habitat. Keep 42 water and 80 depot fuel ready for the first four settlers. The transfer consumes 30 water, leaving enough for a full dust storm. The occupied settlement adds 24 RD per hour to the station.
+
 ## Historical version 0.2 guide
 
 Version 0.2 combines the full-screen flight simulator with an isometric Earth launch site, three repeatable contracts, and a persistent upgrade economy. New programs begin at Earth range. An existing v0.1 program resumes in its saved flight or map view. Tap the building icon beside the vehicle name to visit the site.
