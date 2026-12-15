@@ -1,3 +1,4 @@
+import { conditions } from "../program/climate";
 import { MarsFlight } from "./MarsFlight";
 import { useState } from "react";
 import { ArrowRight, Fuel, Orbit, Radio } from "lucide-react";
@@ -14,6 +15,7 @@ function clock(seconds:number) {
 }
 
 function SystemMap({state}:{state:Frontier}) {
+  const climate=conditions(state.mars.pathfinder?.climate);
   return <svg className="solar-chart" viewBox="0 0 360 116" role="img" aria-label="Earth to lunar depot and Mars logistics routes">
     <defs>
       <radialGradient id="exp-globe" cx=".25" cy=".2" r=".85">
@@ -35,6 +37,9 @@ function SystemMap({state}:{state:Frontier}) {
     <circle cx="315" cy="55" r="30" fill="url(#exp-mars)"/>
     <path d="M287 48 299 42 304 51 326 45 338 53 314 54 321 61 302 64 298 55Z M314 71 333 63 335 69 324 77Z" fill="#812e2b" opacity=".42"/>
     <path d="M298 31Q315 19 333 31L322 30 314 33Z" fill="#ffe2c9"/>
+    <circle cx="315" cy="55" r="31" stroke="#92e2ff" strokeWidth="2" fill="none" opacity={climate.air}/>
+    <path d="M291 49L307 44 312 52 331 48 338 54 307 62Z" fill="#3885ad" opacity={climate.lake}/>
+    <path d="M295 61L312 59 331 55 322 69 306 73Z" fill="#7fc562" opacity={climate.forest}/>
     {state.mars.surveyed && <g stroke="#fff4d3" fill="none"><circle cx="305" cy="51" r="4"/><path d="M305 47V22H293"/></g>}
     {state.fleet.map((t,i)=>{
       if(!t)return null;
@@ -124,7 +129,7 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
     {tab==="Mars" && <>
       <article>
         <header><Radio size={17}/> {mars.station?stations[mars.station-1].name:mars.surveyed?"Landing site mapped":"Survey required"}</header>
-        <p>{worlds.mars.gravity} g · {worlds.mars.air} · {worlds.mars.resource}</p>
+        <p>{worlds.mars.gravity} g · {mars.pathfinder?.climate?"Sealed habitats":worlds.mars.air} · {worlds.mars.resource}</p>
         <small>{f.deliveries} freight deliveries · {mars.pathfinder?.crew?"4 settlers":"Robotic operations"}</small>
       </article>
       {!!mars.station && <button className="primary" onClick={()=>{notify("");showFlight(true)}}>{mars.pathfinder?.stage==="surface"?"Visit Mars settlement":mars.pathfinder?"Resume Pathfinder":"Fly Pathfinder to Mars"}</button>}

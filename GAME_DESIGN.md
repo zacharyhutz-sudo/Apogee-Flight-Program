@@ -34,7 +34,7 @@ A player who once struggled to finance a launch should one day look back at Eart
 
 Utopia Planitia has a fixed landing site with a rover, solar field, ice drill and sealed habitat. Local construction stores are separate from freight reserved for the robotic station. Dust interrupts the drill while the habitat has priority. Four settlers arrive by automated transfer and increase science output. The next surface expansion can add site selection, placement, crew assignments and food production. Preserve the settlement and its reserves through that transition.
 
-**Terraforming · Phase 14.** Simulate environmental change in a bounded planetary state. Begin with thermal balance, pressure and water. Introduce feedback between atmosphere, surface conditions and habitability. Reflect each stage in surface art and orbital views. Reward stable ecosystems and resilient settlements.
+**Terraforming · Phase 14, Utopia.** Five timed projects restore one basin. Pressure and warming precede meltwater, fertile soil and forest cover. Players trade local supplies for speed while preserving the crew water reserve. Research increases when the forest matures, including partial intervals during offline catch-up. Both the surface illustration and orbital chart change. The climate model uses scripted, bounded targets on a compressed clock. Settlers still need sealed habitats. Future work can add atmospheric composition, independent ecosystem dynamics and multiple sites.
 
 **Outer system and beyond · Phases 15–16.** Asteroid industry, ocean moons, orbital cities and trade precede generation ships and seeded star systems. Give each expedition a purpose tied to the civilization that launches it.
 

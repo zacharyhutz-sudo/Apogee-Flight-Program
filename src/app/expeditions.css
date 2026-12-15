@@ -28,3 +28,6 @@ dialog:has(.expeditions){width:min(460px,95vw)}
 .lunar-game .lunar-hud .lunar-dock:has(button:nth-child(5)) {width:min(100%,390px)}
 @media(max-width:390px){.lunar-game .lunar-hud .lunar-dock button {font-size:10px}}
 .pathfinder input[type=range]{width:100%;min-width:0;height:44px;margin:0;accent-color:var(--teal);touch-action:pan-y}
+.pathfinder .climate{border-color:#6adcc1;background:linear-gradient(135deg,#173d47,#101e33)}
+.readings{display:grid;grid-template-columns:repeat(3,1fr);gap:9px 3px;color:var(--ink-muted);font-size:13px}
+.readings strong{display:block;font:500 clamp(11px,3.4vw,14px) var(--mono);color:var(--mint);margin-top:3px}

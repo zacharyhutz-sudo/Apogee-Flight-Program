@@ -1,3 +1,4 @@
+import { advanceClimate, projects } from "./climate.ts";
 import { advanceSurface, marsMission, validPathfinder, type MarsAction, type Pathfinder } from "./mars.ts";
 import type { Program } from "./program.ts";
 import { lunarLaunchIssue, lunarLevel } from "./lunar.ts";
@@ -33,7 +34,10 @@ export const stations = [
   {name:"Ice observatory", ore:180, ice:90, rate:24},
   {name:"Climate laboratory", ore:240, ice:120, rate:36},
 ] as const;
-export function scienceRate(f:Frontier){return (stations[f.mars.station-1]?.rate ?? 0)+(f.mars.pathfinder?.crew?24:0)}
+function baseRate(f:Frontier){return (stations[f.mars.station-1]?.rate ?? 0)+(f.mars.pathfinder?.crew?24:0)}
+export function scienceRate(f:Frontier){
+  return baseRate(f)+(f.mars.pathfinder?.climate?.completed===projects.length?24:0);
+}
 export const depotCap = 360;
 export const dataCap = 72;
 
@@ -128,7 +132,8 @@ function resolve(f:Frontier){
 export function advanceFrontier(f:Frontier|undefined, seconds:number){
   if(!f || !Number.isFinite(seconds) || seconds<=0) return;
   advanceSurface(f.mars.pathfinder,seconds);
-  if(f.mars.station) f.mars.data=Math.min(dataCap,f.mars.data+seconds*scienceRate(f)/3600);
+  const mature=advanceClimate(f.mars.pathfinder?.climate,seconds);
+  if(f.mars.station) f.mars.data=Math.min(dataCap,f.mars.data+(seconds*baseRate(f)+24*mature)/3600);
   if(!f.fleet.some(Boolean)) return;
   while(seconds>0){
     let dt=seconds;

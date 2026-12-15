@@ -1,13 +1,18 @@
+import { conditions } from "../program/climate";
+import { Terraform } from "./Terraform";
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { braking, entry, grid, launchIssue, modules, moduleIssue, transfer, type MarsAction, type Module, type Pathfinder } from "../program/mars";
 import type { useMission } from "./useMission";
 
 function Basin({d}:{d?:Pathfinder}){
+  const {air,lake,soil,forest}=conditions(d?.climate);
   const landed=d?.stage==="surface", storm=landed && grid(d).storm;
   return <svg viewBox="0 0 320 150" className="solar-chart" role="img" aria-label="Pathfinder landing zone in Utopia Planitia">
     <defs><linearGradient id="ares" x2="0" y2="1"><stop stopColor="#221f41"/><stop offset=".67" stopColor="#fa9459"/></linearGradient></defs>
     <path fill="url(#ares)" d="M0 0H320V150H0Z"/>
+    <path fill="#75ccda" opacity={air*.64} d="M0 0H320V90H0Z"/>
+    <g opacity={lake*.7} fill="#fff4da"><path d="M11 42h90l-24-5-14-8-21 8Z M190 20h87l-16-4-22-6-15 7Z"/></g>
     <circle cx="250" cy="50" r="18" fill="#ffdb9b" opacity=".24"/><circle cx="250" cy="50" r="12" fill="#ffecbc"/>
     {Array.from({length:25},(_,i)=><rect key={i} x={i*71%315} y={i*i%44} width="1.4" height="1.4" fill="#ffe1c7"/>)}
     <path fill="#ac5143" d="M0 66 49 50 73 68 116 73 148 65 165 69 210 54 260 77 320 60V150H0Z"/>
@@ -15,6 +20,22 @@ function Basin({d}:{d?:Pathfinder}){
     <path fill="#c56648" d="M0 90 78 85 140 91 245 82 320 88V150H0Z"/>
     <path fill="#9d463b" d="M0 102 55 90 101 102 65 105 0 133ZM191 150 239 133 299 128 320 116V150Z"/>
     <path fill="#55283b" d="M0 127 51 118 72 125 115 128 160 150H0ZM253 150 292 131 320 127V150Z"/>
+    <g opacity={soil}>
+      <path fill="#777143" d="M0 87L114 80 156 86 290 70 320 60V115L251 127 158 150 60 117 0 128Z"/>
+      <path fill="#9ab358" d="M0 97L97 85 151 91 320 74V96L242 104 212 130 110 122 54 110 0 112Z"/>
+    </g>
+    <g opacity={lake}>
+      <path fill="#296f89" d="M0 94L126 85 162 88 320 70V81L236 85 285 96 264 111 302 123 229 150H158L267 124 246 111 268 97 204 86 124 92 0 105Z"/>
+      <path fill="none" stroke="#86e2e4" strokeWidth="2" d="M0 103L127 91M245 111L266 97 208 86M183 146L274 124"/>
+    </g>
+    {Array.from({length:Math.floor(forest*38)},(_,i)=>{
+      const x=i%2?8+i*17%54:284+i*13%32;
+      const y=86+i*11%40;
+      return <g key={i} transform={'translate('+x+' '+y+') scale('+(0.5+(y-86)/65)+')'}>
+        <path stroke="#453b30" strokeWidth="3" d="M0 0V-12"/>
+        <path fill="#154e43" d="M0 -26 -9 -4H9Z"/><path fill="#66a956" d="M0 -26 -9 -4 0 -8Z"/>
+      </g>
+    })}
     <g stroke="#492536" strokeWidth="2">
       <path fill="#d4ddeb" d="M67 93V71H89V93Z"/><path fill="#ffc267" d="M67 77H89V83H67Z"/>
       <path stroke="#d9ecff" d="M78 71V58M69 58Q78 68 87 58" fill="none"/>
@@ -33,6 +54,7 @@ function Basin({d}:{d?:Pathfinder}){
 
 export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>void}){
   const p=m.mission.program,f=p.frontier!,d=f.mars.pathfinder;
+  const [climate,showClimate]=useState(false);
   const [fast,setFast]=useState(false),[angle,setAngle]=useState(12),[height,setHeight]=useState(300),[note,setNote]=useState("");
   function act(a:MarsAction){setNote(m.runExpedition(a))}
   const plan=transfer(p.simTimeSec,fast),issue=launchIssue(p,fast);
@@ -87,7 +109,11 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
         <article><header>Contact lost</header><p>{d.angle<10?"Skipped out of the atmosphere. Steepen your approach.":d.heat>100?"Heat shield failed. Try a shallower entry.":"Impact at "+d.impact.toFixed(1)+" m/s. Adjust ignition until the forecast is safe."}</p></article>
         <button onClick={()=>act({mars:"retry"})}>Retry from entry · Free</button>
       </>}
-      {d?.stage==="surface" && weather && <>
+      {d?.crew && <div className="exp-tabs">
+        <button aria-pressed={!climate} onClick={()=>showClimate(false)}>Settlement</button>
+        <button aria-pressed={climate} onClick={()=>showClimate(true)}>Terraform</button>
+      </div>}
+      {d?.crew && climate?<Terraform d={d} act={act}/>:d?.stage==="surface" && weather && <>
         <article><header>{d.crew?"Utopia · 4 settlers":"Pathfinder landed"}<b>Landing {d.impact.toFixed(1)} m/s</b></header>
           <p>{weather.storm?"Dust storm":"Clear skies"} · {weather.change}s to change · {weather.demand}/{weather.power} kW</p>
           <p>{Math.floor(d.ore)} ore · {Math.floor(d.water)} water</p>
@@ -97,7 +123,7 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
           <p>{next==="crew"?"Automated transfer · 80 depot fuel + 30 water · Keep 12 in reserve":modules[next].ore+" ore"+(modules[next].water?" + 20 water":"")}</p>
           {reason&&<small>{reason}</small>}</article>
           <button disabled={!!reason} className="primary" onClick={()=>act({mars:next})}>{next==="crew"?"Bring settlers":"Build "+modules[next].name}</button></>:
-          <p role="status">Settlement operational · +24 RD/h. Collect research from Mars overview.</p>}
+          <p role="status">Settlement operational · +24 RD/h. {d.climate?"Check Terraform for restoration progress.":"Open Terraform to start restoring the basin."}</p>}
         <small>Dust reduces solar output for two minutes every ten minutes. The habitat gets power first. The drill resumes when skies clear.</small>
       </>}
       {note&&<p role="status">{note}</p>}

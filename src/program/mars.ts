@@ -1,8 +1,10 @@
+import { commission, validClimate, type Climate, type ClimateOrder } from "./climate.ts";
 import type { Program } from "./program.ts";
 import { lunarLaunchIssue } from "./lunar.ts";
 
 export type Stage = "cruise"|"entry"|"descent"|"lost"|"surface";
 export interface Pathfinder {
+  climate?:Climate;
   stage:Stage;
   fast:boolean;
   remaining:number;
@@ -25,7 +27,7 @@ export const modules = {
   crew:{name:"Four settlers",ore:0,water:30},
 } as const;
 export type Module = keyof typeof modules;
-export type MarsAction = {mars:"depart";fast:boolean}|{mars:"coast"|"retry"|Module}|{mars:"enter"|"burn";value:number};
+export type MarsAction = ClimateOrder | {mars:"depart";fast:boolean}|{mars:"coast"|"retry"|Module}|{mars:"enter"|"burn";value:number};
 
 // The mission clock compresses an alignment cycle to two minutes.
 export function transfer(t:number,fast:boolean){
@@ -121,6 +123,7 @@ export function marsMission(p:Program,a:MarsAction):string{
     return "";
   }
   if(!d)return "Launch Pathfinder first.";
+  if(a.mars==="terraform")return commission(d,a);
   if((a.mars==="coast"&&d.stage==="cruise"&&d.remaining===0)||(a.mars==="retry"&&d.stage==="lost")){
     Object.assign(d,{stage:"entry",angle:0,heat:0,speed:0,impact:0});
   }else if(a.mars==="enter"&&d.stage==="entry"&&Number.isInteger(a.value)&&a.value>=8&&a.value<=20){
@@ -144,7 +147,7 @@ export function marsMission(p:Program,a:MarsAction):string{
 }
 
 export function validPathfinder(d:Pathfinder){
-  return !!d && ["cruise","entry","descent","lost","surface"].includes(d.stage) &&
+  return !!d && (d.climate===undefined || (d.crew && validClimate(d.climate))) && ["cruise","entry","descent","lost","surface"].includes(d.stage) &&
     [d.fast,d.array,d.drill,d.habitat,d.crew].every(b=>typeof b==="boolean") &&
     [d.remaining,d.speed,d.heat,d.angle,d.impact,d.ore,d.water,d.time].every(n=>Number.isFinite(n)&&n>=0) &&
     d.remaining<=180&&d.speed<1000&&d.heat<500&&d.angle<=20&&d.impact<1000&&d.ore<=120&&d.water<=120&&

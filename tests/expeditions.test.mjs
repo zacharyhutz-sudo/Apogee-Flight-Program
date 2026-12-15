@@ -131,3 +131,32 @@ test("Mars colony keeps a storm reserve and produces the same water offline",()=
   assert.equal(f.mars.pathfinder.water,109);
   assert.equal(validate(s).program.frontier.mars.pathfinder.crew,true);
 });
+
+test("terraforming protects water and credits only time after forest maturity",()=>{
+  const s=marsReady(),p=s.program,f=p.frontier;
+  const order=index=>expedition(p,{mars:"terraform",index,rapid:true});
+  assert.ok(order(0));
+  const d=f.mars.pathfinder={stage:"surface",remaining:0,fast:false,speed:62,heat:80,angle:12,impact:2,
+    ore:120,water:41,time:0,array:true,drill:true,habitat:true,crew:true};
+  assert.ok(order(0));
+  assert.equal(d.ore,120);
+  d.water=42;
+  for(let i=0;i<5;i++){
+    assert.ok(order(i+1));
+    assert.equal(order(i),"");
+    assert.ok(order(i));
+    if(!i)assert.equal(d.water,12);
+    assert.equal(validate(s).program.frontier.mars.pathfinder.climate.completed,i);
+    if(i<4)advanceFrontier(f,600);
+  }
+  f.mars.data=0;
+  const live=structuredClone(f);
+  for(let i=0;i<360;i++)advanceFrontier(live,1);
+  p.lastRealTimestampMs=1000;
+  const offline=applyOfflineProgress(p,361000).state.frontier;
+  assert.equal(offline.mars.data,4.8);
+  assert.ok(Math.abs(live.mars.data-offline.mars.data)<1e-8);
+  assert.equal(offline.mars.pathfinder.climate.completed,5);
+  d.climate.remaining=-1;
+  assert.throws(()=>validate(s));
+});

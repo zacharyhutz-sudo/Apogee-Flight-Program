@@ -90,3 +90,30 @@ test("Pathfinder saves an entry checkpoint and lands on Mars",async({page})=>{
   await expect(page.locator(".expeditions")).toContainText("+36/h");
   expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
 });
+
+test("terraform an existing settlement and restore a mature forest after reload",async({page})=>{
+  await start(page,s=>{
+    s.view="lunar";
+    const f=s.program.frontier=frontier();
+    Object.assign(f.mars,{surveyed:true,station:1,pathfinder:{stage:"surface",remaining:0,fast:false,speed:62,heat:80,angle:12,impact:2,
+      ore:120,water:120,time:0,array:true,drill:true,habitat:true,crew:true}});
+  });
+  const tap=name=>btn(page,name).click();
+  const open=async()=>{await tap("Expeditions");await tap("Visit Mars settlement");await tap("Terraform")};
+  await open();
+  const epoch=await page.evaluate(()=>Date.now());
+  await page.clock.setFixedTime(new Date(epoch));
+  await tap("Double speed");
+  for(let i=0;i<5;i++){
+    await tap("Start project");
+    await expect(page.getByLabel("Terraforming progress")).toBeVisible();
+    await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+    await page.clock.setFixedTime(new Date(epoch+600000*(i+1)));
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  }
+  await page.reload();await open();
+  await expect(page.locator(".pathfinder")).toContainText("Utopia forest established");
+  expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+  await tap("Mars overview");
+  await expect(page.locator(".expeditions")).toContainText("+60/h");
+});

@@ -12,6 +12,12 @@ After building the survey station, open Expeditions → Mars → Fly Pathfinder 
 
 After landing, build solar power, an ice drill and a habitat. Keep 42 water and 80 depot fuel ready for the first four settlers. The transfer consumes 30 water, leaving enough for a full dust storm. The occupied settlement adds 24 RD per hour to the station.
 
+## Terraforming · Phase 14
+
+With four settlers at Utopia, open Expeditions → Mars → Visit Mars settlement → Terraform. Commission atmosphere processors, orbital mirrors, a watershed, living soil and a pioneer forest in order. Each project spends local supplies once and continues offline. Double speed costs an extra 30 ore and 20 water. Projects leave at least 12 water for storms.
+
+The landscape and orbital view reflect your progress. The mature forest adds 24 RD/h. Collect research from Mars overview before the shared 72 RD store fills.
+
 ## Historical version 0.2 guide
 
 Version 0.2 combines the full-screen flight simulator with an isometric Earth launch site, three repeatable contracts, and a persistent upgrade economy. New programs begin at Earth range. An existing v0.1 program resumes in its saved flight or map view. Tap the building icon beside the vehicle name to visit the site.
