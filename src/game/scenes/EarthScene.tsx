@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
-import { animateRange, focusOffset, type Shore } from "./rangeLife";
+import { animateRange, focusOffset } from "./rangeLife";
+import type { Shore } from "./coast";
+import type { Lighting } from "./rangeLighting";
 import Phaser from "phaser";
 import {
   FACILITIES,
@@ -45,7 +47,11 @@ function terrainSignature(p: Program) {
   return (p.reclaimedTiles ?? []).join("|") + ";" + (p.clearedTiles ?? []).join("|");
 }
 
+// Resume the visual clock when returning from another view in this session.
+let rangeTimeMs = 0;
+
 interface Props {
+  lighting: Lighting;
   program: Program;
   selected: Tile | null;
   placing: Kind | null;
@@ -92,7 +98,9 @@ export function EarthScene(props: Props) {
       shore: Shore[] = [];
       life!: Phaser.GameObjects.Graphics;
       tick = -1;
-      elapsed = 0;
+      water!: Phaser.GameObjects.Graphics;
+      lastLight?: Lighting;
+      frozenWork = "";
       label!: Phaser.GameObjects.Text;
       lastLabel = "";
       marker!: Phaser.GameObjects.Graphics;
@@ -214,6 +222,8 @@ export function EarthScene(props: Props) {
         this.rebuildTerrain(state.current.program);
         this.terrainSig = terrainSignature(state.current.program);
         this.marker = this.add.graphics();
+        this.water = this.add.graphics();
+        this.board.add(this.water);
         this.board.add(this.marker);
         this.buildings = this.add.container(0, 0);
         this.board.add(this.buildings);
@@ -290,11 +300,17 @@ export function EarthScene(props: Props) {
         if (tSig !== this.terrainSig) {
           this.terrainSig = tSig;
           this.rebuildTerrain(p.program);
+          this.tick = -1;
         }
-        if (!reduced.matches) this.elapsed += delta;
-        const tick = reduced.matches ? 0 : Math.floor(this.elapsed / 100);
-        if (tick !== this.tick) {
-          animateRange(this.life,this.shore,p.program,tick/10);
+        if (!reduced.matches) rangeTimeMs += delta;
+        const tick = Math.floor(rangeTimeMs / 100);
+        const work = reduced.matches ? p.program.buildings
+          .filter(b => (b.upgradingUntilMs ?? 0) > Date.now())
+          .map(b => b.x + "," + b.y).join("|") : "";
+        if (tick !== this.tick || p.lighting !== this.lastLight || work !== this.frozenWork) {
+          animateRange(this.water, this.life, this.shore, p.program, tick/10, p.lighting);
+          this.lastLight = p.lighting;
+          this.frozenWork = work;
           this.tick = tick;
         }
         const mcLv = level(p.program, "command");

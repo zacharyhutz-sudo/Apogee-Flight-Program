@@ -103,3 +103,29 @@ test("review launch and latest readings after reloading a flight",async({page})=
   await expect(output).toHaveText(latest);
   expect(latest).not.toContain("0 m · 0 m/s");
 });
+
+test("Earth lighting survives a reload with motion reduced and construction active", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page, save => {
+    save.tutorial.hideInvite = true;
+    save.program.buildings.find(b => b.kind === "bank").upgradingUntilMs = Date.now() + 90000;
+  });
+  const island = page.locator(".earth-canvas canvas");
+  const lights = page.getByRole("group", { name: "Earth lighting" });
+  await expect(island).toBeVisible();
+  await button(page,"More").click();
+  await expect(lights.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed","true");
+  for (const mode of ["Day","Dusk","Night"]) {
+    await lights.getByRole("button",{ name: mode }).click();
+    await button(page,"Close dialog").click();
+    await expect(island).toBeVisible();
+    if (process.env.CHART_SCREEN) {
+      await page.waitForTimeout(550);
+      await page.screenshot({path: "/tmp/range"+page.viewportSize().width+mode+".png", scale:"css"});
+    }
+    if (mode !== "Night") await button(page,"More").click();
+  }
+  await page.reload();
+  await button(page,"More").click();
+  await expect(lights.getByRole("button",{name:"Night"})).toHaveAttribute("aria-pressed","true");
+});

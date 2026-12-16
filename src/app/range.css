@@ -360,3 +360,24 @@
     font-size: 13px;
   }
 }
+
+.range-lighting {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 10px 0;
+}
+.range-lighting span {
+  grid-column: 1 / -1;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.range-lighting button {
+  min-height: 42px;
+  padding-inline: 2px;
+}
+.range-lighting button[aria-pressed="true"] {
+  color: #142331;
+  background: var(--amber);
+  border-color: var(--amber);
+}

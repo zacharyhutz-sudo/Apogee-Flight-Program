@@ -2,6 +2,7 @@ import { Expeditions } from "./Expeditions";
 import { Orbit } from "lucide-react";
 import { Academy, FlightReview } from "./FlightReview";
 import { BookOpen, Activity } from "lucide-react";
+import { modes, readLighting, rememberLighting } from "../game/scenes/rangeLighting";
 import {Preferences} from "./Feedback";
 import {Patch} from "./Patch";
 import { RangeIcon } from "./RangeIcon";
@@ -161,6 +162,7 @@ export function LaunchSite({
   const [panel, P] = useState<
     "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "academy" | "review" | "routes" | null
   >(null);
+  const [lighting, setLighting] = useState(readLighting);
   const [zoom, setZoom] = useState(0);
   const [home, setHome] = useState(0);
   const [selected, S] = useState<Tile | null>(null);
@@ -467,6 +469,7 @@ export function LaunchSite({
   return (
     <main className="game site-game" aria-label="Earth launch site">
       <EarthScene
+        lighting={lighting}
         zoom={zoom} recenter={home}
         program={p}
         selected={selected}
@@ -1135,6 +1138,15 @@ export function LaunchSite({
           {panel === "review" && <FlightReview trace={m.mission.trace ?? []}/>}
           {panel === "more" && <>
             <Preferences/>
+            <div className="range-lighting" role="group" aria-label="Earth lighting">
+              <span>Earth lighting</span>
+              {modes.map(mode => (
+                <button key={mode} aria-pressed={lighting === mode}
+                  onClick={() => { setLighting(mode); rememberLighting(mode); }}>
+                  {mode}
+                </button>
+              ))}
+            </div>
             <div className="menu-grid">
               <button onClick={()=>P("routes")}><Orbit/>Expeditions</button>
               <button onClick={() => P("academy")}><BookOpen />Flight academy</button>
