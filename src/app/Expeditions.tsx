@@ -1,3 +1,5 @@
+import { StarPanel } from "./Stars";
+import { flights, label } from "../program/stars";
 import { OuterSystem } from "./Outer";
 import { jobs, unlocked } from "../program/outer";
 import { conditions } from "../program/climate";
@@ -62,6 +64,7 @@ function status(t:Trip) {
 
 export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
   const p=m.mission.program, f=p.frontier??frontier(), mars=f.mars;
+  const [interstellar,openStars]=useState<number|null>(null);
   const [outer,showOuter]=useState(false);
   const [flying,showFlight]=useState(false);
   const [tab,select]=useState<"Routes"|"Fleet"|"Mars">(mars.pathfinder?"Mars":"Routes");
@@ -78,17 +81,19 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
   const argo=f.outer?.trip;
   const inflight=f.fleet.filter(Boolean).length+Number(!!argo);
   function pick(key:Route){choose(key);setCount(1);notify("");select("Routes")}
-  if(outer && unlocked(f))return <OuterSystem m={m} back={()=>showOuter(false)}/>;
+  const voyages=flights(f.stars);
+  if(interstellar!==null && f.outer?.crew)return <StarPanel m={m} initial={interstellar} back={()=>openStars(null)}/>;
+  if(outer && unlocked(f))return <OuterSystem m={m} back={()=>showOuter(false)} stars={()=>openStars(-1)}/>;
   if(flying && mars.station)return <MarsFlight m={m} back={()=>showFlight(false)}/>;
   return <section className="expeditions">
     <div className="exp-nav">
     <SystemMap state={f}/>
     <div className="exp-summary">
       <span><Fuel size={15}/> {f.depot}/{depotCap} fuel</span>
-      <span><Orbit size={15}/> {inflight}/{f.outer?4:3} active</span>
+      <span><Orbit size={15}/> {inflight+voyages.length}/{(f.outer?4:3)+voyages.length} active</span>
     </div>
     <div className="exp-tabs">{(["Routes","Fleet","Mars"] as const).map(key=>
-      <button key={key} aria-pressed={tab===key} onClick={()=>{select(key);notify("")}}>{key}{key==="Fleet"&&waiting?" !":""}</button>)}</div>
+      <button key={key} aria-pressed={tab===key} onClick={()=>{select(key);notify("")}}>{key}{key==="Fleet"&&waiting?" !":""}</button>)}{f.outer?.crew&&<button onClick={()=>openStars(-1)}>Stars</button>}</div>
     </div>
     <div className="exp-body">
     {note && <p role="status">{note}</p>}
@@ -117,6 +122,7 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
       <small>Automated trips use compressed time. Add 30s for return after each delivery. Orders run offline and leave your piloted flight untouched.</small>
     </>}
     {tab==="Fleet" && <>
+      {voyages.map(v=><button key={v.id} onClick={()=>openStars(v.id)}>{label(v.id)} · {clock(v.left)}</button>)}
       {f.outer&&<article>
         <header>Argo<b>{argo?clock(argo.left):"Ready"}</b></header>
         <button onClick={()=>{notify("");showOuter(true)}}>{argo?jobs[argo.job].name:f.outer.landed?"Visit Callisto":"Open asteroid belt"}</button>

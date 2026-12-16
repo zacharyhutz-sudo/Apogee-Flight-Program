@@ -1,3 +1,4 @@
+import {advanceStars, starOrder, validNetwork, type Network, type StarAction} from "./stars.ts";
 import { order, advanceOuter, reserved, validOuter, type Order, type Outer } from "./outer.ts";
 import { advanceClimate, projects } from "./climate.ts";
 import { advanceSurface, marsMission, validPathfinder, type MarsAction, type Pathfinder } from "./mars.ts";
@@ -17,11 +18,12 @@ export const routes = {
 } as const;
 export type Route = keyof typeof routes;
 export type Dispatch = {route:Route; count:number};
-export type ExpeditionAction = {outer:Order} | Dispatch | MarsAction | "station" | "collect";
+export type ExpeditionAction = StarAction | {outer:Order} | Dispatch | MarsAction | "station" | "collect";
 type Phase = "ascent" | "docked" | "outbound" | "return";
 export interface Trip extends Dispatch {phase:Phase; remaining:number}
 export const ships = ["Atlas", "Kestrel", "Meridian"] as const;
 export interface Frontier {
+  stars?:Network;
   outer?:Outer;
   depot:number;
   fleet: (Trip|null)[];
@@ -78,6 +80,7 @@ export function quote(p: Program, {route,count}: Dispatch) {
 }
 
 export function expedition(p:Program, action:ExpeditionAction):string {
+  if(typeof action==="object" && "star" in action)return starOrder(p,action);
   if(typeof action==="object" && "outer" in action)return order(p,action.outer);
   if(typeof action==="object" && "mars" in action)return marsMission(p,action);
   const state=p.frontier ?? frontier();
@@ -134,6 +137,7 @@ function resolve(f:Frontier){
 // Step to the next shared event, never past a tanker arrival or a docking.
 export function advanceFrontier(f:Frontier|undefined, seconds:number){
   if(!f || !Number.isFinite(seconds) || seconds<=0) return;
+  advanceStars(f.stars,seconds);
   advanceSurface(f.mars.pathfinder,seconds);
   const mature=advanceClimate(f.mars.pathfinder?.climate,seconds);
   if(f.mars.station) f.mars.data=Math.min(dataCap,f.mars.data+(seconds*baseRate(f)+24*mature)/3600);
@@ -169,6 +173,7 @@ export function validFrontier(f:Frontier):boolean {
     typeof m.surveyed!=="boolean"||!natural(m.station)||m.station>stations.length||!Number.isFinite(m.data)||m.data<0||m.data>dataCap||
     (m.station&&!m.surveyed)||(!m.station&&m.data!==0)) return false;
   if(f.outer!==undefined&&!validOuter(f))return false;
+  if(f.stars!==undefined && (!f.outer?.crew || !validNetwork(f.stars)))return false;
   const tanker=f.fleet[0];
   if(tanker && (!natural(tanker.count) || f.depot+120*(tanker.count-Number(tanker.phase==="return"))>depotCap)) return false;
   if(f.depot+reserved(f)>depotCap)return false;

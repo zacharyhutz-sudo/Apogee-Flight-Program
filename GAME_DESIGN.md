@@ -38,7 +38,11 @@ Utopia Planitia has a fixed landing site with a rover, solar field, ice drill an
 
 **Outer system · Phase 15.** Utopia builds Argo after the forest matures. The player decides how much metal and ice to gather before permanently moving the ship to Callisto. Rovers support construction even after a minimum cargo transfer. The player chooses which industry to develop first. A garden habitat supports six settlers and unlocks research shipments and fuel exports to lunar orbit. The model abstracts food and air recycling. Argo uses compressed automated routes and shares depot reservations with Atlas.
 
-**Beyond · Phase 16.** Build toward orbital cities, generation ships and seeded star systems. Give each expedition a purpose tied to the civilization that launches it.
+**Interstellar · Phase 16.** An independent Callisto can build the first orbital shipyard. Five fictional systems have fixed star positions. The first yard creates a persistent seed that determines the climates, gravity and deposits of three worlds per system. Keep the chart generator and numeric IDs stable across versions. Migrate existing charts before changing their interpretation.
+
+Generation ships use one assembly slot per yard. Departures free the slot and travel independently on a compressed clock. Display generations as a narrative measure of travel time. Landing kits bias early development toward industry or water reserves. A new colony can invest in local conditions or build an orbital yard to launch from its own stockpile. Local transfers between sibling worlds take 45 seconds after assembly.
+
+Frost, desert, prairie and ocean colonies have distinct two-stage restoration paths. Basalt settlements build sealed underground cities while their surfaces remain airless. Each completed project alters local yields and research. Production starts on arrival and rates change at completion, including during offline catch-up. The network collects whole research points from each colony, retaining fractions locally.
 
 ## Engineering checks
 

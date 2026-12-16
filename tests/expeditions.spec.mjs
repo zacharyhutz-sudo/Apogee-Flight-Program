@@ -151,3 +151,65 @@ test("build Argo, mine both bodies, settle Callisto and export samples",async({p
   await tap("Collect 24/72 RD");
   expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
 });
+
+test("build a generation ship, restore its voyage, develop a colony and launch from it",async({page})=>{
+  await start(page,s=>{
+    s.view="lunar";
+    const f=s.program.frontier=frontier();
+    Object.assign(f.mars,{surveyed:true,station:1,pathfinder:{stage:"surface",remaining:0,fast:false,speed:62,heat:80,angle:12,impact:2,
+      ore:120,water:120,time:0,array:true,drill:true,habitat:true,crew:true,climate:{completed:5,remaining:0,rapid:false}}});
+    f.outer={metal:180,ice:180,landed:true,forge:true,well:true,dome:true,crew:true,data:0,trip:null};
+  });
+  const tap=name=>btn(page,name).click();
+  let time=await page.evaluate(()=>Date.now());
+  await page.clock.setFixedTime(new Date(time));
+  async function away(seconds){
+    await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+    time+=seconds*1000;
+    await page.clock.setFixedTime(new Date(time));
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  }
+  async function snap(name){
+    const overlap=await page.locator(".star-chart").evaluateAll(nodes=>nodes.some(chart=>{
+      const panel=document.querySelector(".stellar .exp-body").getBoundingClientRect();
+      const map=chart.getBoundingClientRect();
+      return map.right>panel.left+1 && map.bottom>panel.top+1;
+    }));
+    expect(overlap).toBe(false);
+    if(process.env.CHART_SCREEN)await page.screenshot({path:"/tmp/"+name+page.viewportSize().width+".png"});
+    expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+  }
+  await tap("Expeditions");await tap("Stars");await snap("dock");
+  const viewport=page.viewportSize();
+  if(viewport.width===390)await page.setViewportSize({width:320,height:568});
+  await tap("Build orbital shipyard");
+  await tap("Select Neris");await tap("Neris c");
+  await tap("Reservoir");
+  await expect(btn(page,"Launch to Neris c")).toBeDisabled();
+  await away(300);await snap("plan");
+  if(viewport.width===390){await page.setViewportSize(viewport);await snap("plan")}
+  await tap("Launch to Neris c");
+  await away(95);await snap("cruise");
+  await page.reload();await tap("Expeditions");await tap("Fleet");
+  await page.getByRole("button",{name:/^Neris c · /}).click();
+  await expect(page.getByLabel("Voyage progress")).toBeVisible();
+  await tap("Network");
+  await page.getByRole("button",{name:/Neris c · Arrival/}).click();
+  await expect(page.getByLabel("Voyage progress")).toBeVisible();
+  await away(2000);
+  await snap("landed");
+  for(let i=0;i<2;i++){
+    await page.getByRole("button",{name:/^Start ·/}).click();
+    await expect(page.getByLabel("Planet project")).toBeVisible();
+    await away(1400);
+  }
+  await tap("Build · 100 metal + 60 ice");
+  await away(2000);await snap("restored");
+  await tap("Neris d");
+  await expect(page.getByLabel("Launch shipyard")).toHaveValue("13");
+  await tap("Launch to Neris d");await away(110);
+  await tap("Network");await snap("network");
+  await expect(page.locator(".stellar")).toContainText("2/15 settled");
+  await page.getByRole("button",{name:/^Collect \d+ RD/}).click();
+  await expect(btn(page,"Collect 0 RD")).toBeDisabled();
+});

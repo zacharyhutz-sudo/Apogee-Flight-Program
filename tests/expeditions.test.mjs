@@ -228,3 +228,132 @@ test("Atlas and Argo can fill the last 180 depot space at the same instant",()=>
   assert.ok(expedition(p,{outer:"fuel"}));
   assert.ok(validate(s).program.frontier.outer.crew);
 });
+
+import { planet, validNetwork, travel, yard, buildTime, archive, home, worldCount, colony } from "../src/program/stars.ts";
+function callisto(){
+  const s=restoredMars();
+  s.program.frontier.outer={metal:180,ice:180,landed:true,forge:true,well:true,dome:true,crew:true,data:0,trip:null};
+  return s;
+}
+const yardOrder={star:"yard",id:home};
+const launchStar=(id,from=home)=>({star:"launch",from,id,kit:"foundry"});
+test("only independent Callisto unlocks a persistent chart and failed orders are atomic",()=>{
+  const s=callisto(),p=s.program,f=p.frontier;
+  assert.equal(validate(s).program.frontier.stars,undefined);
+  f.outer.crew=false;
+  assert.ok(expedition(p,yardOrder));
+  f.outer.crew=true;
+  assert.equal(expedition(p,yardOrder),"");
+  assert.equal(f.outer.metal,180-yard.metal);
+  const before=structuredClone(p);
+  for(const a of [yardOrder,launchStar(0),launchStar(0,3),launchStar(15),launchStar(-1),{...launchStar(0),kit:"invalid"}]){
+    assert.ok(expedition(p,a));
+    assert.deepEqual(p,before);
+  }
+  const reloaded=validate(s).program.frontier.stars;
+  for(let i=0;i<worldCount;i++)assert.deepEqual(planet(reloaded.seed,i),planet(f.stars.seed,i));
+});
+test("generated planets vary by save, siblings differ, and every chart includes all five environments",()=>{
+  for(let seed=0;seed<250;seed++){
+    const types=Array.from({length:15},(_,i)=>planet(seed,i).kind);
+    assert.equal(new Set(types).size,5);
+    for(let i=0;i<15;i+=3)assert.equal(new Set(types.slice(i,i+3)).size,3);
+  }
+  assert.notDeepEqual(planet(17,1),planet(99,1));
+});
+test("interstellar arrival, local project and research match active time across saves",()=>{
+  const s=callisto(),p=s.program,f=p.frontier;
+  expedition(p,yardOrder);
+  advanceFrontier(f,300);
+  assert.equal(expedition(p,launchStar(0)),"");
+  const online=structuredClone(f);
+  const elapsed=buildTime+travel(home,0)+120;
+  for(let t=0;t<elapsed;t++)advanceFrontier(online,1);
+  p.lastRealTimestampMs=1000;
+  const copy=applyOfflineProgress(p,1000+elapsed*1000).state;
+  const b=colony(copy.frontier.stars,0);
+  assert.equal(b.metal,80+planet(f.stars.seed,0).metal*2);
+  assert.equal(b.ice,30+planet(f.stars.seed,0).ice*2);
+  for(const k of ["metal","ice","data"])assert.ok(Math.abs(colony(online.stars,0)[k]-b[k])<1e-7);
+  assert.ok(f.stars.sites[0].flight);
+  advanceFrontier(copy.frontier,1000);
+  const work={star:"project",id:0};
+  for(const level of [1,2]){
+    assert.equal(expedition(copy,work),"");
+    assert.ok(expedition(copy,work));
+    const live=structuredClone(copy.frontier);
+    for(let i=0;i<1200;i++)advanceFrontier(live,1);
+    advanceFrontier(copy.frontier,1200);
+    assert.equal(b.level,level);
+    assert.ok(Math.abs(b.data-colony(live.stars,0).data)<1e-6);
+  }
+  assert.ok(expedition(copy,work));
+  advanceFrontier(copy.frontier,86400);
+  assert.equal(b.data,archive);
+  assert.equal(expedition(copy,{star:"download"}),"");
+  assert.equal(copy.research,archive);
+  assert.ok(expedition(copy,{star:"download"}));
+});
+test("independent shipyards launch concurrently, reject duplicate destinations and validate origins",()=>{
+  const s=callisto(),p=s.program,f=p.frontier;
+  expedition(p,yardOrder);advanceFrontier(f,600);
+  function send(id,from=home){assert.equal(expedition(p,launchStar(id,from)),"")}
+  send(0);
+  assert.ok(expedition(p,launchStar(1)));
+  advanceFrontier(f,1600);
+  assert.equal(expedition(p,{star:"yard",id:0}),"");
+  advanceFrontier(f,600);
+  send(1,0);
+  assert.ok(expedition(p,launchStar(1)));
+  send(14);
+  assert.ok(validate(s).program.frontier.stars);
+  const n=f.stars;
+  for(const change of [
+    v=>v.sites[1].flight.from=1, v=>v.sites[1].flight.left=Infinity,
+    v=>v.sites[0].base.yard=false,v=>v.sites[0].base.level=3,v=>v.sites[0].base.work=-1,
+    v=>v.sites[14].flight.kit="bad",v=>v.sites.pop(),v=>v.seed=-1,
+    v=>v.sites[1].base={},v=>v.sites[0]=false,
+  ]){
+    const clone=structuredClone(n);change(clone);
+    assert.equal(validNetwork(clone),false);
+  }
+  advanceFrontier(f,buildTime+travel(0,1));
+  assert.ok(colony(n,1));assert.ok(n.sites[14].flight);
+  advanceFrontier(f,600);
+  assert.ok(colony(n,14));
+});
+test("all fifteen worlds can be settled and developed with renewable local resources",()=>{
+  const s=callisto(),p=s.program,f=p.frontier;
+  expedition(p,yardOrder);
+  for(let i=0;i<worldCount;i++){
+    advanceFrontier(f,600);
+    assert.equal(expedition(p,launchStar(i)),"");
+    advanceFrontier(f,1800);
+    for(let j=0;j<2;j++){
+      assert.equal(expedition(p,{star:"project",id:i}),"");
+      advanceFrontier(f,900);
+    }
+    assert.equal(expedition(p,{star:"yard",id:i}),"");
+  }
+  assert.ok(validate(s).program.frontier.stars.sites.every(s=>s.base.level===2&&s.base.yard));
+});
+
+import { landscape, advanceStars } from "../src/program/stars.ts";
+test("a project's production increase starts at completion and a basalt city stays sealed",()=>{
+  const seed=43;
+  for(let id=0;id<worldCount;id++){
+    const n={seed,sites:Array(worldCount).fill(null)};
+    const b={level:0,metal:0,ice:0,work:30,data:0,yard:false};
+    n.sites[id]={base:b};
+    const before=landscape(seed,id,0),after=landscape(seed,id,1);
+    advanceStars(n,90);
+    assert.equal(b.metal,before.metal/2+after.metal);
+    assert.equal(b.ice,before.ice/2+after.ice);
+    assert.ok(after.metal>before.metal&&after.ice>before.ice);
+    assert.equal(b.level,1);
+    if(before.kind==="Basalt"){
+      assert.equal(after.pressure,0);
+      assert.equal(after.temperature,before.temperature);
+    }else assert.ok(after.pressure>before.pressure);
+  }
+});

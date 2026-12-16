@@ -1,0 +1,178 @@
+dialog:has(.expeditions.stellar) {
+  width: min(95vw, 760px);
+}
+.stellar .exp-nav,
+.stellar .exp-body {
+  align-content: start;
+}
+.stellar .star-chart {
+  position: relative;
+  background: #090f22;
+  border-radius: 8px;
+  border: 1px solid #476783;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 2;
+  min-height: 145px;
+  overflow: hidden;
+}
+.star-chart svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.stellar .star-chart button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 62px;
+  height: 48px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 5px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  color: #c6d7e7;
+  font: 500 12px var(--mono);
+  padding: 0;
+}
+.star-chart button i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow:
+    0 0 6px 1px currentColor,
+    0 0 19px 3px currentColor;
+  margin-top: 15px;
+}
+.stellar .star-chart button[aria-pressed="true"] {
+  color: #fff;
+}
+.star-chart button[aria-pressed="true"] i {
+  outline: 1px solid #fff;
+  outline-offset: 6px;
+}
+.star-chart button span {
+  background: #0b1426ce;
+  border-radius: 4px;
+  padding: 1px 3px;
+}
+.stellar .planet-info {
+  grid-template-columns: 25% 1fr;
+  align-items: center;
+  border-color: var(--teal);
+  gap: 6px;
+  padding: 8px;
+}
+.planet-info > p {
+  grid-column: 1/-1;
+  padding: 0 4px 2px;
+}
+.star-globe {
+  display: block;
+  width: 100%;
+}
+.stellar .stellar-action {
+  display: grid;
+  gap: 5px;
+}
+.stellar-action small {
+  color: #ffc392;
+}
+.stellar .exp-tabs button {
+  padding: 5px;
+}
+.stellar article {
+  gap: 7px;
+}
+.stellar .exp-nav,
+.stellar .exp-body {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 700px) {
+  .expeditions.stellar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .stellar .exp-nav {
+    position: sticky;
+    top: 59px;
+  }
+}
+@media (max-width: 699px) {
+  dialog:has(.expeditions.stellar) {
+    width: min(460px, 96vw);
+  }
+  .expeditions.stellar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stellar .exp-nav {
+    position: static;
+  }
+}
+.stellar .star-chart button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+  text-shadow: none;
+}
+.stellar .star-chart button[aria-pressed="true"] span {
+  color: #86f9ec;
+  background: #112f44;
+}
+.stellar .star-chart button:enabled:active {
+  transform: translate(-50%, -50%);
+}
+.stellar .exp-tabs button,
+.stellar button,
+.stellar select {
+  scroll-margin-top: 70px;
+}
+.stellar .star-chart svg {
+  pointer-events: none;
+}
+.stellar .star-chart button {
+  touch-action: manipulation;
+}
+dialog:has(.expeditions.stellar) {
+  scroll-padding-top: 57px;
+}
+@media (min-width: 700px) and (max-height: 480px) {
+  dialog:has(.expeditions.stellar) {
+    overflow: hidden;
+  }
+  .stellar .exp-body,
+  .stellar .exp-nav {
+    overflow-y: auto;
+    max-height: calc(
+      100dvh - 116px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    padding: 1px 4px 6px;
+    scrollbar-width: thin;
+    scrollbar-color: #476783 transparent;
+    overscroll-behavior: contain;
+  }
+  .stellar .exp-nav {
+    position: static;
+  }
+  .stellar .exp-body {
+    scroll-padding-top: 54px;
+  }
+  .stellar .planet-picker {
+    padding-bottom: 4px;
+  }
+}
+@media (max-width: 375px) {
+  .stellar .exp-tabs button {
+    font-size: 13px;
+    padding: 4px 2px;
+  }
+  .stellar .exp-summary {
+    font-size: 11px;
+  }
+}

@@ -48,7 +48,7 @@ function Vista({o}:{o?:Outer}){
   </svg>
 }
 
-export function OuterSystem({m,back}:{m:ReturnType<typeof useMission>;back:()=>void}){
+export function OuterSystem({m,back,stars}:{stars:()=>void;m:ReturnType<typeof useMission>;back:()=>void}){
   const f=m.mission.program.frontier!,d=f.mars.pathfinder!,o=f.outer;
   const [note,setNote]=useState("");
   function button(k:Order,label:string){
@@ -91,6 +91,7 @@ export function OuterSystem({m,back}:{m:ReturnType<typeof useMission>;back:()=>v
             <article key={k}><header>{facilities[k].name}</header><p>{facilities[k].benefit}</p>
               {button(k,"Build · "+facilities[k].metal+" metal + "+facilities[k].ice+" ice")}</article>)}
           {o.dome&&!o.crew&&!t&&button("crew","Bring six settlers · 40 ice · 2 min")}
+          {o.crew&&<button onClick={stars}>{f.stars?"Open star map":"Build orbital shipyard"}</button>}
           {o.crew&&<article><header>Exports<b>{f.depot}/360 fuel</b></header>
             {!t&&<><p>60 metal + 20 ice · 2 min</p>{button("samples","Send samples · +24 RD")}
             <p>80 ice · 3 min</p>{button("fuel","Supply lunar depot · +60 fuel")}</>}

@@ -24,6 +24,16 @@ After the forest matures, open Expeditions → Mars → Outer system. Build Argo
 
 Build the foundry and ice works in either order. Add the garden habitat and bring six settlers. Choose between shipping research samples and refueling the lunar depot. Collect samples from Callisto. Argo appears in Fleet, and automated flights and local production continue offline.
 
+## Interstellar · Phase 16
+
+After the six settlers reach Callisto, open Expeditions → Stars. Build the orbital shipyard with 100 metal and 60 ice. The star map stays with your save.
+
+1. Select a star, then compare its three planets. Look at gravity, local yields and the surface project before choosing where to land.
+2. Choose a shipyard and cargo. Foundry ships land with 80 metal and 30 ice. Reservoir ships reverse that mix. Either ship costs the origin 120 metal and 90 ice.
+3. Each yard assembles one ship at a time for 60 seconds. Ships then fly independently and land automatically. Track them in Fleet or Stars → Network.
+4. Spend local supplies on two habitat or climate projects, or build another orbital yard to shorten future journeys. A planet holds 180 of each material. Colonies produce while you are away.
+5. Open Network to revisit colonies and collect research. Each colony holds 96 RD. Try settling all 15 worlds.
+
 ## Historical version 0.2 guide
 
 Version 0.2 combines the full-screen flight simulator with an isometric Earth launch site, three repeatable contracts, and a persistent upgrade economy. New programs begin at Earth range. An existing v0.1 program resumes in its saved flight or map view. Tap the building icon beside the vehicle name to visit the site.
