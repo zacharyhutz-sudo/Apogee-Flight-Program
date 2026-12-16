@@ -357,3 +357,116 @@ test("a project's production increase starts at completion and a basalt city sta
     }else assert.ok(after.pressure>before.pressure);
   }
 });
+
+import { founding, season, safe, industry, labs, outlook } from "../src/program/society.ts";
+function civilization(){
+  const s=callisto(),p=s.program;
+  expedition(p,yardOrder);
+  const n=p.frontier.stars;
+  n.seed=43;
+  for(let i=0;i<4;i++)n.sites[i]={base:{metal:120,ice:120,level:0,work:0,data:0,yard:false}};
+  return {s,p,n,cmd:(id,action,args={})=>expedition(p,{star:"civic",id,action,...args})};
+}
+test("legacy settlements keep projects and unlock local food production and housing",()=>{
+  const {s,p,n,cmd}=civilization();
+  const b=colony(n,0);
+  assert.equal(validate(s).program.frontier.stars.sites[0].base.society,undefined);
+  assert.equal(cmd(0,"farm"),"");
+  assert.equal(b.metal,85);assert.equal(b.ice,95);
+  assert.equal(b.society.people,12);
+  assert.equal(cmd(0,"farm"),"");
+  const before=structuredClone(p);
+  for(const bad of [cmd(0,"farm"),cmd(8,"farm"),cmd(0,"focus",{focus:"toString"}),cmd(0,"route",{to:0,cargo:"food"}),cmd(0,"route",{to:5,cargo:"ice"})])assert.ok(bad);
+  assert.deepEqual(p,before);
+  advanceStars(n,239);
+  assert.equal(b.society.people,12);
+  advanceStars(n,1);
+  assert.equal(b.society.people,16);
+  assert.equal(labs(b),1);
+  advanceStars(n,3000);
+  assert.equal(b.society.people,36);
+  assert.ok(validate(s).program.frontier.stars);
+});
+test("farming and restoration recover from shortage and ecological stress",()=>{
+  const {n,cmd}=civilization();
+  const b=colony(n,0);
+  b.society={...founding(),people:20,food:0,stability:41};
+  cmd(0,"focus",{focus:"industry"});
+  assert.equal(industry(b),8);
+  advanceStars(n,240);
+  assert.equal(b.society.shortage,true);
+  assert.equal(industry(b),0);
+  assert.equal(b.society.people,20);
+  cmd(0,"focus",{focus:"ecology"});
+  advanceStars(n,240);
+  assert.ok(b.society.stability>=40);
+  cmd(0,"focus",{focus:"farming"});
+  advanceStars(n,480);
+  assert.ok(safe(b));assert.ok(b.society.food>=20);
+  cmd(0,"focus",{focus:"science"});
+  assert.equal(labs(b),14);
+});
+test("trade protects reserves, shares limited room and never forwards new deliveries",()=>{
+  const {n,cmd,s}=civilization();
+  const bases=n.sites.slice(0,4).map(site=>site.base);
+  for(const b of bases)b.society=founding();
+  bases[0].metal=45;bases[1].metal=31;bases[2].metal=170;
+  for(const id of [0,1])assert.equal(cmd(id,"route",{to:2,cargo:"metal"}),"");
+  assert.ok(cmd(0,"route",{to:3,cargo:"metal"}));
+  season(n,Array(4).fill("Prairie"),180);
+  assert.deepEqual(bases.map(b=>b.metal),[35,31,180,120]);
+  assert.equal(cmd(1,"stop"),"");
+  bases[0].metal=100;bases[2].metal=30;
+  cmd(2,"route",{to:3,cargo:"metal"});
+  season(n,Array(4).fill("Prairie"),180);
+  assert.deepEqual(bases.map(b=>b.metal),[80,31,50,120]);
+  cmd(0,"stop");cmd(0,"route",{to:1,cargo:"food"});
+  bases[0].society.food=22;bases[1].society.food=94;
+  season(n,Array(4).fill("Desert"),180);
+  assert.equal(bases[0].society.people,16);
+  assert.equal(bases[0].society.food,20);
+  assert.equal(bases[1].society.food,96);
+  assert.equal(bases[0].society.route.last,2);
+  assert.ok(validate(s).program.frontier.stars);
+});
+test("season timing, trade, project progress and specializations survive offline catch-up",()=>{
+  const {p,n,cmd,s}=civilization();
+  cmd(0,"focus",{focus:"farming"});
+  cmd(0,"route",{to:1,cargo:"food"});
+  cmd(1,"focus",{focus:"science"});
+  cmd(2,"focus",{focus:"industry"});
+  cmd(2,"route",{to:0,cargo:"ice"});
+  expedition(p,{star:"project",id:0});
+  advanceStars(n,57);
+  p.lastRealTimestampMs=1000;
+  const loaded=validate(s).program;
+  const off=applyOfflineProgress(loaded,5401000).state.frontier.stars;
+  for(let i=0;i<5400;i++)advanceStars(n,1);
+  for(let i=0;i<4;i++){
+    const a=colony(n,i),b=colony(off,i);
+    assert.deepEqual(a.society,b.society);
+    for(const key of ["metal","ice","data"])assert.ok(Math.abs(a[key]-b[key])<1e-7);
+  }
+  assert.equal(off.elapsed,57);
+  assert.ok(colony(off,0).society.route.total>0);
+  const bad=structuredClone(off);
+  bad.sites[0].base.society.route.to=14;assert.equal(validNetwork(bad),false);
+  for(const patch of [{people:999},{food:-1},{growth:5},{farms:3},{stability:102},{focus:"oops"},{route:false}]){
+    const copy=structuredClone(off);
+    Object.assign(colony(copy,0).society,patch);
+    assert.equal(validNetwork(copy),false);
+  }
+});
+
+test("pausing growth holds population while harvest and research continue",()=>{
+  const {n,cmd,s}=civilization();
+  const b=colony(n,0);
+  cmd(0,"farm");
+  assert.equal(cmd(0,"growth"),"");
+  advanceStars(n,720);
+  assert.equal(b.society.people,12);
+  assert.ok(b.society.food>36&&b.data>0);
+  assert.equal(validate(s).program.frontier.stars.sites[0].base.society.paused,true);
+  cmd(0,"growth");advanceStars(n,240);
+  assert.equal(b.society.people,16);
+});

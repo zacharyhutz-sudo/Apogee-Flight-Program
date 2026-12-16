@@ -1,3 +1,14 @@
+import {
+  changeSociety,
+  civicIssue,
+  cycleSeconds,
+  industry,
+  labs,
+  season,
+  validSociety,
+  type CivicAction,
+  type Society,
+} from "./society.ts";
 import type { Program } from "./program.ts";
 import type { Frontier } from "./expeditions.ts";
 
@@ -124,6 +135,7 @@ export const kits = {
 export type Kit = keyof typeof kits;
 export type Voyage = { from: number; kit: Kit; left: number };
 export type Colony = {
+  society?: Society;
   metal: number;
   ice: number;
   yard: boolean;
@@ -132,8 +144,13 @@ export type Colony = {
   data: number;
 };
 export type Site = { flight: Voyage } | { base: Colony };
-export type Network = { seed: number; sites: (Site | null)[] };
+export type Network = {
+  elapsed?: number;
+  seed: number;
+  sites: (Site | null)[];
+};
 export type StarAction =
+  | CivicAction
   | { star: "yard" | "project"; id: number }
   | { star: "launch"; id: number; from: number; kit: Kit }
   | { star: "download" };
@@ -230,9 +247,9 @@ export function project(n: Network, id: number) {
     seconds: c.duration + 60 * b.level,
   };
 }
-function science(b: Colony, id: number, seed: number) {
+export function science(b: Colony, id: number, seed: number) {
   const rate = planet(seed, id).rd;
-  return b.level === 2 ? rate : b.level === 1 ? 12 : 6;
+  return (b.level === 2 ? rate : b.level === 1 ? 12 : 6) + labs(b);
 }
 export function returns(n: Network) {
   let ready = 0,
@@ -263,6 +280,7 @@ export function starIssue(f: Frontier, a: StarAction) {
   if (a.star === "download")
     return returns(n).ready ? "" : "No research ready.";
   if (!validId(a.id)) return "Invalid world.";
+  if (a.star === "civic") return civicIssue(n, a);
   if (a.star === "launch") {
     if (n.sites[a.id]) return "Destination already assigned.";
     if (!yards(n).includes(a.from) || !Object.hasOwn(kits, a.kit))
@@ -288,6 +306,10 @@ export function starOrder(p: Program, a: StarAction) {
   if (!f) return "Settle Callisto first.";
   const error = starIssue(f, a);
   if (error) return error;
+  if (a.star === "civic") {
+    changeSociety(f.stars!, a);
+    return "";
+  }
   if (a.star === "download") {
     for (const site of f.stars!.sites)
       if (site && "base" in site) {
@@ -328,6 +350,21 @@ export function starOrder(p: Program, a: StarAction) {
 // Integrate only the interval after arrival. Split research at project completion.
 export function advanceStars(n: Network | undefined, seconds: number) {
   if (!n || !Number.isFinite(seconds) || seconds <= 0) return;
+  const kinds = n.sites.map((s, id) => (s ? planet(n.seed, id).kind : ""));
+  let elapsed = n.elapsed ?? 0;
+  while (seconds > 0) {
+    const dt = Math.min(cycleSeconds - elapsed, seconds);
+    advanceInterval(n, dt);
+    elapsed += dt;
+    seconds -= dt;
+    if (elapsed >= cycleSeconds) {
+      season(n, kinds, storage);
+      elapsed = 0;
+    }
+  }
+  n.elapsed = elapsed;
+}
+function advanceInterval(n: Network, seconds: number) {
   const seed = n.seed;
   n.sites.forEach((s, id) => {
     if (!s) return;
@@ -355,7 +392,10 @@ export function advanceStars(n: Network | undefined, seconds: number) {
     function produce(interval: number) {
       if (!interval) return;
       const c = landscape(seed, id, b.level);
-      b.metal = Math.min(storage, b.metal + (interval * c.metal) / 60);
+      b.metal = Math.min(
+        storage,
+        b.metal + (interval * (c.metal + industry(b))) / 60,
+      );
       b.ice = Math.min(storage, b.ice + (interval * c.ice) / 60);
       b.data = Math.min(
         archive,
@@ -375,6 +415,10 @@ export function advanceStars(n: Network | undefined, seconds: number) {
 export function validNetwork(n: Network) {
   if (
     !n ||
+    (n.elapsed !== undefined &&
+      (!Number.isFinite(n.elapsed) ||
+        n.elapsed < 0 ||
+        n.elapsed >= cycleSeconds)) ||
     !Number.isInteger(n.seed) ||
     n.seed < 0 ||
     n.seed >= 4294967296 ||
@@ -391,6 +435,7 @@ export function validNetwork(n: Network) {
       const b = s.base;
       if (
         !b ||
+        !validSociety(n, id, b) ||
         typeof b.yard !== "boolean" ||
         ![0, 1, 2].includes(b.level) ||
         ![b.metal, b.ice, b.work, b.data].every(

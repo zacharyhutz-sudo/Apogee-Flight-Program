@@ -44,6 +44,10 @@ Generation ships use one assembly slot per yard. Departures free the slot and tr
 
 Frost, desert, prairie and ocean colonies have distinct two-stage restoration paths. Basalt settlements build sealed underground cities while their surfaces remain airless. Each completed project alters local yields and research. Production starts on arrival and rates change at completion, including during offline catch-up. The network collects whole research points from each colony, retaining fractions locally.
 
+**Civilization · Phase 17.** The 15 extrasolar worlds share a two-minute growing season. Ecology and planetary projects affect yields, and agricultural investment trades local construction supplies for food security and housing. Choices are reversible. A shortage suspends growth and bonuses without killing residents. Core production continues to let struggling settlements recover. Keep Earth, Moon, Mars and Callisto on their existing economies.
+
+At each boundary, finish production and arrivals, harvest, reserve outgoing shipments, credit deliveries, feed residents, then update stability and growth. Exchange is simultaneous on the seasonal clock. Routes are standing orders with no separate freighter simulation. A delivery cannot be forwarded during the same exchange. Fractional season progress and route totals persist across saves.
+
 ## Engineering checks
 
 Keep world IDs stable across saves. Separate simulation from presentation. Use the same state transitions for active and offline time. Test interrupted flights, cargo conservation, competing vessels, full stores, invalid saves and repeat visits. Verify the default experience on desktop, portrait and landscape before publishing.

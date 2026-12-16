@@ -34,6 +34,15 @@ After the six settlers reach Callisto, open Expeditions → Stars. Build the orb
 4. Spend local supplies on two habitat or climate projects, or build another orbital yard to shorten future journeys. A planet holds 180 of each material. Colonies produce while you are away.
 5. Open Network to revisit colonies and collect research. Each colony holds 96 RD. Try settling all 15 worlds.
 
+## Colony management · Phase 17
+
+Open Expeditions → Stars → Network, select an inhabited world and choose Manage colony. Both new and existing extrasolar settlements start with 12 residents, 36 food and 80% stability. The network harvests every two minutes, including while you are away.
+
+- **Food** shows harvest, demand and housing. Four residents share one food per season. Two consecutive seasons with room, at least 20 food left and 40% stability add four residents. Pause growth to build up reserves. Each greenhouse provides four food per harvest and eight homes.
+- **Focus** lets you favor farming, industry, research or restoration. Industry and research lower stability. Below 40%, harvests halve. Food shortages or low stability suspend growth and production bonuses. Residents stay in place. Use Restoration to repair the ecosystem and Farming to rebuild food stocks.
+- **Trade** sends up to eight food or 20 metal or ice each harvest. One recurring export route per colony can supply any other settled extrasolar world. Food shipments leave 20 after local meals. Material shipments leave 30. Full destinations wait for space. Stop an existing route to redirect exports.
+- **Network** lists struggling settlements first. A down arrow marks a local food deficit before imports. Select a world for details. Every four residents beyond the founding twelve add 1 RD/h while the colony has food and enough stability.
+
 ## Historical version 0.2 guide
 
 Version 0.2 combines the full-screen flight simulator with an isometric Earth launch site, three repeatable contracts, and a persistent upgrade economy. New programs begin at Earth range. An existing v0.1 program resumes in its saved flight or map view. Tap the building icon beside the vehicle name to visit the site.

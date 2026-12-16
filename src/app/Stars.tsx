@@ -1,6 +1,9 @@
+import { Community } from "./Community";
+import { community, industry, labs, outlook, safe } from "../program/society";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Orbit, Radio, Telescope } from "lucide-react";
 import {
+  science,
   stars,
   hulls,
   planet,
@@ -82,6 +85,39 @@ function Chart({
             opacity=".6"
           />
         ))}
+        {n.sites.map((site, i) => {
+          if (!site || !("base" in site) || !site.base.society?.route)
+            return null;
+          const a = stars[system(i)],
+            b = stars[system(site.base.society.route.to)];
+          const x = a.x * 3.6,
+            y = a.y * 1.8;
+          return (
+            <path
+              key={i}
+              stroke="#77eacc"
+              strokeWidth="1.5"
+              fill="none"
+              strokeDasharray="5 3"
+              d={
+                a === b
+                  ? "M" + x + " " + y + "c-40 -35 40 -35 0 0"
+                  : "M" +
+                    x +
+                    " " +
+                    y +
+                    "Q" +
+                    (x + b.x * 3.6) / 2 +
+                    " " +
+                    ((y + b.y * 1.8) / 2 - 28) +
+                    " " +
+                    b.x * 3.6 +
+                    " " +
+                    b.y * 1.8
+              }
+            />
+          );
+        })}
         {flights(n).map((v) => {
           const a = stars[system(v.from)],
             b = stars[system(v.id)],
@@ -293,6 +329,7 @@ export function StarPanel({
   const f = m.mission.program.frontier!,
     n = f.stars;
   const [id, pick] = useState(initial);
+  const [managing, manage] = useState(false);
   const [list, setList] = useState(false);
   const [origin, setOrigin] = useState<number>(home);
   const [kit, pack] = useState<Kit>("foundry");
@@ -303,7 +340,7 @@ export function StarPanel({
     panel.current.scrollTop = 0;
     const dialog = panel.current.closest("dialog");
     if (dialog) dialog.scrollTop = 0;
-  }, [id, list, !!n]);
+  }, [id, list, !!n, managing]);
   function choose(i: number) {
     pick(i);
     setList(false);
@@ -425,6 +462,16 @@ export function StarPanel({
     site = n.sites[id];
   const forecast = base && work ? landscape(n.seed, id, base.level + 1) : null;
   const first = (system(id) - 1) * 3;
+  if (managing && base)
+    return <Community m={m} id={id} back={() => manage(false)} />;
+  const towns = n.sites.flatMap((s, i) =>
+    s && "base" in s ? [{ i, b: s.base, s: community(s.base) }] : [],
+  );
+  const residents = towns.reduce((sum, t) => sum + t.s.people, 0);
+  const routes = towns.filter((t) => t.s.route).length;
+  const risk = (i: number, b: (typeof towns)[number]["b"]) =>
+    !safe(b) ? 2 : outlook(b, planet(n.seed, i).kind).net < 0 ? 1 : 0;
+  const attention = towns.filter((t) => risk(t.i, t.b) > 0).length;
   return (
     <section className="expeditions stellar">
       <div className="exp-nav">
@@ -470,6 +517,18 @@ export function StarPanel({
               </small>
               {command({ star: "download" }, "Collect " + data.ready + " RD")}
             </article>
+            {!!settled && (
+              <div className="exp-summary">
+                <span>
+                  {residents} people · {routes} routes
+                </span>
+                <span>
+                  {attention
+                    ? attention + (attention === 1 ? " alert" : " alerts")
+                    : "Stable"}
+                </span>
+              </div>
+            )}
             {settled === 15 && (
               <p role="status">
                 All fifteen worlds settled. Your colonies span six star systems.
@@ -480,21 +539,47 @@ export function StarPanel({
                 {label(v.id)} · Arrival in {clock(v.left)}
               </button>
             ))}
-            {n.sites.map(
-              (s, i) =>
-                s &&
-                "base" in s && (
-                  <button key={i} onClick={() => choose(i)}>
-                    {label(i)} ·{" "}
-                    {s.base.work
-                      ? clock(s.base.work)
-                      : s.base.level === 2
-                        ? "Established"
-                        : "Colony"}
-                    {s.base.yard ? " · Shipyard" : ""}
+            {towns
+              .sort((a, b) => risk(b.i, b.b) - risk(a.i, a.b))
+              .map(({ i, b, s }) => {
+                const net = outlook(b, planet(n.seed, i).kind).net;
+                return (
+                  <button
+                    key={i}
+                    className="town-row"
+                    onClick={() => choose(i)}
+                  >
+                    <div>
+                      {label(i)}
+                      <strong
+                        className={!safe(b) || net < 0 ? "attention" : ""}
+                      >
+                        {s.shortage
+                          ? "Shortage"
+                          : s.stability < 40
+                            ? "Stressed"
+                            : net < 0
+                              ? s.food + " food ↓"
+                              : s.food + " food"}
+                      </strong>
+                    </div>
+                    <span>
+                      {s.people} people · {s.stability}% stable ·{" "}
+                      {b.work
+                        ? clock(b.work)
+                        : b.level === 2
+                          ? "Established"
+                          : "Colony"}
+                      {b.yard ? " · Shipyard" : ""}
+                    </span>
+                    {s.route && (
+                      <span>
+                        → {label(s.route.to)} · {s.route.last} {s.route.cargo}
+                      </span>
+                    )}
                   </button>
-                ),
-            )}
+                );
+              })}
             {!settled && !pending.length && (
               <p>Select a star to plan the first voyage.</p>
             )}
@@ -536,7 +621,8 @@ export function StarPanel({
                   {c.pressure} kPa
                 </small>
                 <p>
-                  {c.metal} metal · {c.ice} ice / min
+                  {c.metal + (base ? industry(base) : 0)} metal · {c.ice} ice /
+                  min
                 </p>
               </div>
               <p>{c.description}</p>
@@ -550,6 +636,16 @@ export function StarPanel({
                     {base.level === 2 ? "Established colony" : "Surface base"}
                     <b>{Math.floor(base.data)} RD</b>
                   </header>
+                  <button className="manage-town" onClick={() => manage(true)}>
+                    Manage colony{" "}
+                    <span className={safe(base) ? "" : "attention"}>
+                      {safe(base)
+                        ? community(base).people + " people"
+                        : community(base).shortage
+                          ? "Shortage"
+                          : "Stressed"}
+                    </span>
+                  </button>
                   {funds(id)}
                   {base.level > 0 && (
                     <small>
@@ -563,8 +659,9 @@ export function StarPanel({
                       </p>
                       {forecast && (
                         <small>
-                          Next yield · {forecast.metal} metal + {forecast.ice}{" "}
-                          ice/min · {base.level ? c.rd : 12} RD/h
+                          Next yield · {forecast.metal + industry(base)} metal +{" "}
+                          {forecast.ice} ice/min ·{" "}
+                          {(base.level ? c.rd : 12) + labs(base)} RD/h
                         </small>
                       )}
                       {base.work ? (
@@ -586,8 +683,8 @@ export function StarPanel({
                     </>
                   )}
                   <small>
-                    Research · +{base.level === 2 ? c.rd : base.level ? 12 : 6}{" "}
-                    RD/h · Collect in Network
+                    Research · +{science(base, id, n.seed)} RD/h · Collect in
+                    Network
                   </small>
                 </article>
                 {base.yard ? (

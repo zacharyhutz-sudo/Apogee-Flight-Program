@@ -1,0 +1,62 @@
+.civic-meters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  font-size: 13px;
+}
+.civic-meters strong {
+  float: right;
+  font: 500 12px var(--mono);
+  color: var(--mint);
+}
+.civic-meters progress {
+  display: block;
+  margin-top: 5px;
+}
+.civic-meters > div + div progress {
+  accent-color: #8ac68b;
+}
+.citizens .focus-choice {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  justify-content: stretch;
+  padding: 9px 12px;
+}
+.focus-choice span {
+  font-weight: 400;
+  font-size: 13px;
+}
+.stellar .town-row {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 4px;
+  padding: 10px;
+}
+.town-row span {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.town-row strong {
+  float: right;
+  color: var(--mint);
+  font: 500 12px var(--mono);
+}
+.town-row strong.attention {
+  color: #ffbf83;
+}
+.stellar .manage-town {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 14px;
+}
+.manage-town span {
+  font: 500 12px var(--mono);
+  color: var(--mint);
+}
+.stellar .manage-town span.attention {
+  color: #ffbf83;
+}

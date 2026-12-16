@@ -213,3 +213,42 @@ test("build a generation ship, restore its voyage, develop a colony and launch f
   await page.getByRole("button",{name:/^Collect \d+ RD/}).click();
   await expect(btn(page,"Collect 0 RD")).toBeDisabled();
 });
+
+test("manage greenhouses, food trade and a growing colony across reload",async({page})=>{
+  await start(page,s=>{
+    s.view="lunar";
+    const f=s.program.frontier=frontier();
+    Object.assign(f.mars,{surveyed:true,station:1,pathfinder:{stage:"surface",remaining:0,fast:false,speed:62,heat:80,angle:12,impact:2,
+      ore:120,water:120,time:0,array:true,drill:true,habitat:true,crew:true,climate:{completed:5,remaining:0,rapid:false}}});
+    f.outer={metal:180,ice:180,landed:true,forge:true,well:true,dome:true,crew:true,data:0,trip:null};
+    f.stars={seed:43,sites:Array(15).fill(null)};
+    for(const i of [0,4])f.stars.sites[i]={base:{metal:120,ice:120,level:0,work:0,data:0,yard:false}};
+  });
+  const tap=name=>btn(page,name).click();
+  const open=async()=>{
+    await tap("Expeditions");await tap("Stars");await tap("Select Luma");
+    await page.getByRole("button",{name:/Manage colony/}).click();
+  };
+  const snap=async name=>{
+    if(process.env.CHART_SCREEN)await page.screenshot({path:"/tmp/"+name+page.viewportSize().width+".png"});
+    expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+  };
+  let time=await page.evaluate(()=>Date.now());await page.clock.setFixedTime(new Date(time));
+  await open();await snap("farm");
+  await tap("Pause growth");await tap("Resume growth");
+  await tap("Build · 35 metal + 25 ice");
+  await tap("Focus");await page.getByRole("button",{name:/^Farming/}).click();
+  await snap("focus");
+  await tap("Trade");await snap("trade");
+  await expect(page.locator(".citizens")).toContainText("Destination · 36/100 food");
+  await tap("Start route");
+  await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+  time+=245000;await page.clock.setFixedTime(new Date(time));
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.locator(".citizens")).toContainText("Total sent 16");
+  await page.reload();await open();
+  await expect(page.locator(".citizens")).toContainText("16/28 residents");
+  await tap("Trade");await snap("sent");await tap("Stop route");
+  await tap("Back to Luma b");await tap("Network");
+  await expect(page.locator(".stellar")).toContainText("0 routes");
+});
