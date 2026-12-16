@@ -1,3 +1,6 @@
+import { Biosphere, biosphere } from "./Biosphere";
+import { living, habitability } from "../program/ecology";
+import { Sprout } from "lucide-react";
 import {
   Comparison,
   Galaxy,
@@ -252,7 +255,17 @@ function Globe({ n, id }: { n: Network; id: number }) {
           y="9"
           width="82"
           height="82"
-          fill={wet ? "#286fc1" : level && !deep ? "#489eb8" : c.color}
+          fill={
+            b?.ecosystem
+              ? b.ecosystem.water >= 50
+                ? "#317ca6"
+                : c.color
+              : wet
+                ? "#286fc1"
+                : level && !deep
+                  ? "#489eb8"
+                  : c.color
+          }
         />
         {Array.from({ length: 23 }, (_, i) => {
           const x = ((seed + i * 139) % 89) + 5,
@@ -283,13 +296,19 @@ function Globe({ n, id }: { n: Network; id: number }) {
                 ")"
               }
               fill={
-                level === 2
-                  ? "#77bd77"
-                  : level
-                    ? "#b8ac71"
-                    : wet
-                      ? "#8ccecc"
-                      : "#7b465d"
+                b?.ecosystem
+                  ? b.ecosystem.life >= 60
+                    ? "#54b77f"
+                    : b.ecosystem.soil >= 45
+                      ? "#95bb70"
+                      : "#c99a6c"
+                  : level === 2
+                    ? "#77bd77"
+                    : level
+                      ? "#b8ac71"
+                      : wet
+                        ? "#8ccecc"
+                        : "#7b465d"
               }
               opacity={level ? 0.9 : 0.42}
               d="M-14 0 -4 -7 8 -6 16 3 5 6 2 13 -7 7Z"
@@ -379,6 +398,7 @@ export function StarPanel({
   const overview = view === "galaxy",
     compare = view === "compare",
     list = view === "list";
+  const [bio, inspect] = useState(false);
   const [surface, visit] = useState(false);
   function mode(next: typeof view) {
     setView(next);
@@ -394,7 +414,7 @@ export function StarPanel({
     panel.current.scrollTop = 0;
     const dialog = panel.current.closest("dialog");
     if (dialog) dialog.scrollTop = 0;
-  }, [id, view, !!n, managing, surface]);
+  }, [id, view, !!n, managing, surface, bio]);
   function choose(i: number) {
     pick(i);
     mode("chart");
@@ -508,6 +528,8 @@ export function StarPanel({
         </div>
       </section>
     );
+  if (bio && known(n, id) && id !== home)
+    return <Biosphere m={m} id={id} back={() => inspect(false)} />;
   if (surface && known(n, id) && id !== home)
     return <Surface n={n} id={id} back={() => visit(false)} />;
   const pins = n.atlas?.pins ?? [];
@@ -520,6 +542,7 @@ export function StarPanel({
   const base = colony(n, id),
     work = project(n, id),
     site = n.sites[id];
+  const env = c && known(n, id) ? biosphere(n, id) : null;
   const forecast = base && work ? landscape(n.seed, id, base.level + 1) : null;
   const first = (system(id) - 1) * 3;
   if (managing && base)
@@ -681,6 +704,17 @@ export function StarPanel({
                           : "Colony"}
                       {b.yard ? " · Shipyard" : ""}
                     </span>
+                    {b.ecosystem && (
+                      <span>
+                        {living(b)
+                          ? "Living world"
+                          : "Habitability " +
+                            habitability(b.ecosystem) +
+                            "/100 · " +
+                            b.ecosystem.streak +
+                            "/3 stable"}
+                      </span>
+                    )}
                     {s.route && (
                       <span>
                         → {label(s.route.to, n.seed)} · {s.route.last}{" "}
@@ -769,6 +803,22 @@ export function StarPanel({
                 "",
               )}
             </div>
+            {env && c.kind !== "Basalt" && (
+              <button className="bio-link" onClick={() => inspect(true)}>
+                <Sprout size={17} />
+                Biosphere{" "}
+                <strong>
+                  {base && living(base)
+                    ? "Living world"
+                    : env.score +
+                      "/100 · " +
+                      (base?.ecosystem
+                        ? env.e.streak + "/3 stable"
+                        : env.budget.order.length +
+                          (env.budget.order.length === 1 ? " work" : " works"))}
+                </strong>
+              </button>
+            )}
             {site && "flight" in site ? (
               <Transit id={id} v={site.flight} n={n} />
             ) : base ? (

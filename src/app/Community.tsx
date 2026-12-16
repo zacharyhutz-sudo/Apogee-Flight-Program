@@ -1,3 +1,4 @@
+import {living} from "../program/ecology";
 import { useState } from "react";
 import { ArrowLeft, Sprout, Users, ArrowRightLeft } from "lucide-react";
 import {
@@ -29,7 +30,7 @@ function View({ n, id }: { n: Network; id: number }) {
   const b = colony(n, id)!,
     s = community(b);
   const c = landscape(n.seed, id, b.level);
-  const green = c.kind !== "Basalt" && s.stability >= 40;
+  const green = c.kind !== "Basalt" && s.stability >= 40 && (!b.ecosystem || b.ecosystem.life>=40);
   const ground = green ? (b.level === 2 ? "#365e50" : "#455a54") : "#424356";
   return (
     <svg
@@ -234,7 +235,7 @@ export function Community({
                 </b>
               </header>
               <p>
-                Harvest {harvest} · Consumption {demand} · Before trade
+                Harvest {harvest} · Consumption {demand} · Before trade{living(b)?" · Includes 4 food from the biosphere":""}
               </p>
               <small>
                 {s.stability < 40
@@ -295,6 +296,7 @@ export function Community({
                 <b>+{science(b, id, n.seed)} RD/h</b>
               </header>
               <p>{focuses[s.focus].detail}</p>
+              {b.ecosystem&&<small>Restoration improves soil and speeds recovery. Industry lowers fertility and caps biodiversity at 48.{living(b)?" Living world adds 10 RD/h.":""}</small>}
               <small>
                 {safe(b)
                   ? "Each four residents above 12 add 1 RD/h."

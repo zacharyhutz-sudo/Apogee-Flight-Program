@@ -1,6 +1,6 @@
 # Apogee Flight Program
 
-See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Galaxy exploration](#galaxy-exploration--phase-18) for the latest update.
+See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Living worlds](#living-worlds--phase-19) for the latest update.
 
 ## Expeditions
 
@@ -51,6 +51,26 @@ After building the Callisto shipyard, open **Expeditions → Stars → Galaxy**.
 2. Select one of the three newly surveyed planets. Open **Surface** to inspect the ridge, landing basin and eastern shelf. The settlement grows with its population and greenhouses. Weather reflects the environment visually.
 3. Use **Pin world** and **Compare** to put up to three candidates side by side. Compare travel from the nearest other yard, total local construction costs and production before and after development. Food is per two-minute season. Research is per hour. Ship costs, resource gathering time and colony bonuses are separate.
 4. Pick a destination and send a generation ship. A nearby prairie can feed a growing settlement early. A distant storm belt takes more metal and time to develop but pays extra metal and research. Basalt worlds require sealed habitats even after both projects.
+
+## Living worlds · Phase 19
+
+In **Expeditions → Stars**, pick a surveyed planet and open **Biosphere**. Compare pinned worlds to see their potential habitability after both planetary projects and the additional metal and ice for a suggested restoration plan. A prairie might need only a wildlife reserve. A desert might need all four installations. Basalt colonies remain sealed.
+
+1. Finish the two local projects. Existing established colonies can start immediately. Under **Restoration works**, build an installation to start the seasonal cycle. Each installation costs local materials once.
+2. Check **Conditions** for the next harvest forecast. Rainy, growing, dry and recovery seasons each last two minutes. Water catchments store runoff. Soil nurseries need moisture. Air processors adjust oxygen and carbon dioxide.
+3. To save on upfront construction, you can use **Irrigate from ice** after building another installation. It is off by default. Each harvest, irrigation spends up to 20 local ice above a reserve of 30 to bring water to 50 before trade. Stop it whenever you like.
+4. Build a wildlife reserve when water reaches 50 and fertility reaches 45. Under **Manage colony → Focus**, Restoration helps soil and wildlife recover. Industry supplies more metal but reduces fertility and gradually lowers biodiversity.
+5. Sustain all five targets for three consecutive harvests to earn **Living world** status, adding 4 food per season before stability penalties and 10 RD/h. A missed target resets the streak and suspends the bonus. Installations stay in place while the ecosystem recovers.
+
+| Game measure | Target |
+| --- | --- |
+| Oxygen | At least 18% |
+| Carbon dioxide | At most 0.5% |
+| Water supply | At least 50/100 |
+| Soil fertility | At least 45/100 |
+| Biodiversity | At least 60/100 |
+
+These are game balance thresholds. The four-part habitability score gives equal weight to atmosphere, water, fertility and biodiversity. The weaker gas reading limits the atmosphere score. Surface vegetation, weather and water levels reflect the simulation. Progress continues offline.
 
 ## Historical version 0.2 guide
 

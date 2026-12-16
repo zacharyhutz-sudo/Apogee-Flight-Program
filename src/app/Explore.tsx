@@ -1,3 +1,10 @@
+import {
+  potential,
+  plan,
+  baseline,
+  habitability,
+  periods,
+} from "../program/ecology";
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, Telescope } from "lucide-react";
 import {
@@ -226,7 +233,16 @@ function survey(n: Network, id: number) {
       .filter((from) => from !== id)
       .map((from) => travel(from, id, n.seed)),
   );
-  return { id, c, mature, best, food: nativeFood(c.kind) };
+  const terrain = potential(n.seed, id, c.kind);
+  return {
+    id,
+    c,
+    mature,
+    best,
+    food: nativeFood(c.kind),
+    budget: plan(terrain),
+    potentialScore: habitability(terrain),
+  };
 }
 
 export function Comparison({
@@ -261,8 +277,8 @@ export function Comparison({
       ) : (
         <>
           <small>
-            Tap a name to visit. Yields show landing → both projects complete,
-            before colony bonuses.
+            Tap a name to visit. Habitability and yields assume two completed
+            projects. Extra costs cover the suggested biosphere plan.
           </small>
           <table aria-label="Compare candidate worlds">
             <thead>
@@ -286,10 +302,15 @@ export function Comparison({
               {row("Habitat", ({ c }) =>
                 c.kind === "Basalt" ? "Sealed" : "Open",
               )}
+              {row("Habitability", ({ potentialScore }) =>
+                potentialScore ? potentialScore + "/100" : "Sealed",
+              )}
+              {row("Extra metal", ({ budget }) => budget.metal || "—")}
+              {row("Extra ice", ({ budget }) => budget.ice || "—")}
               {row("Travel", ({ best }) => duration(best))}
               {row("Build time", ({ c }) => duration(c.duration * 2 + 60))}
-              {row("Metal cost", ({ c }) => c.cost[0] + 65)}
-              {row("Ice cost", ({ c }) => c.cost[1] + 60)}
+              {row("Base metal", ({ c }) => c.cost[0] + 65)}
+              {row("Base ice", ({ c }) => c.cost[1] + 60)}
               {row("Food / season", ({ food }) => food + "→" + (food + 2))}
               {row(
                 "Metal / min",
@@ -301,8 +322,8 @@ export function Comparison({
             </tbody>
           </table>
           <small>
-            Travel starts at the nearest other shipyard. Costs and build time
-            cover both local projects. Ship and yard construction are separate.
+            Travel starts at the nearest other yard. Build time and base costs
+            cover the first two projects. Yields exclude bonuses.
           </small>
         </>
       )}
@@ -311,7 +332,8 @@ export function Comparison({
 }
 
 export function Report({ n, id }: { n: Network; id: number }) {
-  const { c, mature, best, food } = survey(n, id);
+  const { c, mature, best, food, budget, potentialScore } = survey(n, id);
+  const b = colony(n, id);
   return (
     <div className="report">
       <header>
@@ -319,13 +341,24 @@ export function Report({ n, id }: { n: Network; id: number }) {
         <b>{c.kind === "Basalt" ? "Sealed only" : "Terraformable"}</b>
       </header>
       <p>
-        {c.kind === "Basalt" ? "Underground works" : "Restoration"} ·{" "}
-        {c.cost[0] + 65} metal + {c.cost[1] + 60} ice
+        {b?.level === 2
+          ? "Completed projects"
+          : c.kind === "Basalt"
+            ? "Underground works"
+            : "Restoration"}{" "}
+        · {c.cost[0] + 65} metal + {c.cost[1] + 60} ice
       </p>
       <small>
         Two projects · {duration(c.duration * 2 + 60)} total · Nearest yard{" "}
         {duration(best)} away
       </small>
+      {!b?.ecosystem && budget.order.length > 0 && (
+        <small>
+          Habitability after both projects · {potentialScore}/100. Suggested
+          biosphere works add {budget.metal} metal and {budget.ice} ice.
+        </small>
+      )}
+      {b && <small>Base yields before bonuses · Landing → both projects</small>}
       <div className="survey-stats">
         <span>
           Food / season
@@ -371,18 +404,30 @@ export function Surface({
   const basalt = c.kind === "Basalt",
     frost = c.kind === "Frost",
     ocean = c.kind === "Ocean";
-  const green = !basalt && (b?.level === 2 || c.kind === "Prairie");
+  const env =
+    b?.ecosystem ?? baseline(potential(n.seed, id, c.kind), b?.level ?? 0);
+  const green =
+    !basalt &&
+    (b?.ecosystem
+      ? env.soil >= 45 && env.water >= 40
+      : b?.level === 2 || c.kind === "Prairie");
   const water = ocean || (!basalt && !!b?.level);
-  const storm = c.trait === "Storm belt";
+  const storm = c.trait === "Storm belt" && (!b?.ecosystem || env.phase === 0);
   const weather = basalt
     ? "Vacuum"
     : storm
       ? "High winds"
       : c.temperature < 0
         ? "Snowfall"
-        : ocean
-          ? "Rain"
-          : "Scattered clouds";
+        : b?.ecosystem
+          ? env.phase === 0
+            ? "Rain"
+            : env.phase === 2
+              ? "Dry skies"
+              : "Scattered clouds"
+          : ocean
+            ? "Rain"
+            : "Scattered clouds";
   const soil = basalt
     ? "#49435a"
     : green
@@ -470,12 +515,19 @@ export function Surface({
           {water && (
             <path
               d="M0 139Q130 117 289 142T565 143T876 144L1080 135V169H0Z"
+              transform={
+                "translate(0 169) scale(1 " +
+                (b?.ecosystem ? 0.3 + env.water / 110 : 1) +
+                ") translate(0 -169)"
+              }
               fill="#3883a5"
             />
           )}
           {Array.from({ length: 126 }, (_, i) => {
             const x = rand(900 + i) % 1080,
               y = (rand(1050 + i) % 28) + 162;
+            if (b?.ecosystem && green && rand(1800 + i) % 100 > env.life + 13)
+              return null;
             return (
               <path
                 key={i}
@@ -561,32 +613,34 @@ export function Surface({
               </g>
             )}
           </g>
-          {weather !== "Scattered clouds" && !basalt && (
-            <g className="weather-drift">
-              {Array.from({ length: 170 }, (_, i) => (
-                <path
-                  key={i}
-                  transform={
-                    "translate(" +
-                    (rand(1400 + i) % 1120) +
-                    " " +
-                    ((rand(1600 + i) % 220) - 30) +
-                    ")"
-                  }
-                  d={
-                    storm
-                      ? "M0 0l27 -2"
-                      : weather === "Snowfall"
-                        ? "M0 0v2"
-                        : "M0 0l-3 9"
-                  }
-                  stroke="white"
-                  opacity=".48"
-                  strokeWidth={weather === "Snowfall" ? 2 : 1}
-                />
-              ))}
-            </g>
-          )}
+          {weather !== "Scattered clouds" &&
+            weather !== "Dry skies" &&
+            !basalt && (
+              <g className="weather-drift">
+                {Array.from({ length: 170 }, (_, i) => (
+                  <path
+                    key={i}
+                    transform={
+                      "translate(" +
+                      (rand(1400 + i) % 1120) +
+                      " " +
+                      ((rand(1600 + i) % 220) - 30) +
+                      ")"
+                    }
+                    d={
+                      storm
+                        ? "M0 0l27 -2"
+                        : weather === "Snowfall"
+                          ? "M0 0v2"
+                          : "M0 0l-3 9"
+                    }
+                    stroke="white"
+                    opacity=".48"
+                    strokeWidth={weather === "Snowfall" ? 2 : 1}
+                  />
+                ))}
+              </g>
+            )}
         </svg>
         <div className="exp-tabs">
           {["West", "Basin", "East"].map((k, i) => (
@@ -625,6 +679,12 @@ export function Surface({
                 : c.description}
           </small>
         </article>
+        {b?.ecosystem && (
+          <small>
+            Habitability {habitability(env)}/100 · {periods[env.phase]} season ·
+            Biodiversity {env.life}/100
+          </small>
+        )}
         <Report n={n} id={id} />
       </div>
     </section>

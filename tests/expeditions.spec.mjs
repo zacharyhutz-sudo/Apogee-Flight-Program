@@ -297,3 +297,57 @@ test("survey a new sector, compare worlds, inspect terrain and establish a dista
   await tap("Surface");await snap("surface");
   await expect(page.locator(".surface")).toContainText("residents");
 });
+
+test("restore a biosphere, resume seasonal progress and inspect a living colony",async({page})=>{
+  await start(page,s=>{
+    s.view="lunar";
+    const f=s.program.frontier=frontier();
+    Object.assign(f.mars,{surveyed:true,station:1,pathfinder:{stage:"surface",remaining:0,fast:false,speed:62,heat:80,angle:12,impact:2,
+      ore:120,water:120,time:0,array:true,drill:true,habitat:true,crew:true,climate:{completed:5,remaining:0,rapid:false}}});
+    f.outer={metal:180,ice:180,landed:true,forge:true,well:true,dome:true,crew:true,data:0,trip:null};
+    f.stars={seed:43,sites:Array(15).fill(null)};
+    f.stars.sites[0]={base:{metal:180,ice:180,level:2,work:0,data:0,yard:false}};
+  });
+  const tap=name=>btn(page,name).click();
+  const open=async()=>{
+    await tap("Expeditions");await tap("Stars");await tap("Select Luma");
+  };
+  let time=await page.evaluate(()=>Date.now());await page.clock.setFixedTime(new Date(time));
+  async function away(seconds){
+    await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+    time+=seconds*1000;await page.clock.setFixedTime(new Date(time));
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  }
+  async function snap(name){
+    if(process.env.CHART_SCREEN)await page.screenshot({path:"/tmp/"+name+page.viewportSize().width+".png"});
+    expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+  }
+  await open();
+  const bio=()=>page.getByRole("button",{name:/^Biosphere/}).click();
+  await tap("Luma d");await expect(page.locator(".bio-link")).toHaveCount(0);
+  await tap("Luma c");await bio();await tap("Restoration plan");
+  await expect(page.locator(".bio")).toContainText("3 works");
+  await expect(page.locator(".bio").getByRole("button",{name:/^Build /})).toHaveCount(0);
+  await tap("Back to Luma c");await tap("Luma b");await bio();await snap("bio");
+  await tap("Restoration works");await snap("works");
+  await expect(btn(page,"Build wildlife reserve")).toBeDisabled();
+  await tap("Build water catchment");await tap("Build soil nursery");await tap("Build air processors");
+  await tap("Irrigate from ice");await tap("Stop irrigation");
+  await tap("Conditions");await snap("forecast");
+  await away(610);await tap("Restoration works");await tap("Build wildlife reserve");
+  await page.reload();await open();await bio();
+  await expect(page.locator(".bio")).toContainText("Restoration underway");
+  await away(1600);await snap("living");
+  await expect(page.locator(".bio")).toContainText("Living world");
+  if(page.viewportSize().width===390){
+    await page.setViewportSize({width:320,height:568});await snap("living");await page.setViewportSize({width:390,height:844});
+  }
+  await tap("Back to Luma b");await tap("Surface");await snap("habitat");
+  await expect(page.locator(".surface")).toContainText("Habitability 100/100");
+  await tap("Back to Luma b");await page.getByRole("button",{name:/Manage colony/}).click();
+  await expect(page.locator(".citizens")).toContainText("Includes 4 food");
+  await tap("Focus");await page.getByRole("button",{name:/^Industry/}).click();
+  await away(1440);await tap("Back to Luma b");await bio();
+  await expect(page.locator(".bio")).toContainText("Industry reduces fertility");
+  await expect(page.locator(".bio")).not.toContainText("Living world");
+});

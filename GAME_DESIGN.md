@@ -54,7 +54,15 @@ Players choose which signals deserve a probe, which surveyed planets merit a gen
 
 Uncharted stars reveal only broad orbital clues. A completed survey unlocks all three worlds together. Geological traits change resource yields, engineering cost, construction time or mature research output. Compare baseline production at landing with production after both projects. Keep the cost of the generation ship separate. Distant shipyards can shorten later journeys. Every world can sustain a settlement, but only four of the five climate types support open-air restoration.
 
-The sector and galaxy maps show local and cross-sector connections respectively. Surface views share a generated terrain profile across three adjacent locations. Climate, project stage, population and farms affect the scene. Weather is illustrative. Reduced motion disables the animated clouds, precipitation, beacons and rover.
+The sector and galaxy maps show local and cross-sector connections respectively. Surface views share a generated terrain profile across three adjacent locations. Climate, project stage, population and farms affect the scene. Active biospheres use seasonal weather and water levels. Reduced motion disables the animated clouds, precipitation, beacons and rover.
+
+## Living worlds · Phase 19
+
+Extend the choice of destination beyond mineral yields. Each surveyed non-basalt world has a seeded ecological baseline that improves with its two planetary projects. Compare the post-project score and suggested extra budget separately from ship and project costs. The recommendation assumes Balanced focus through the dry season. Players can rely on renewable ice or change focus to save construction costs.
+
+A colony starts its optional ecosystem simulation with the first installation after both projects. Preserve existing saves, core production and colony stock until the player invests. The surface of a basalt colony stays airless. The simulation uses simplified game indices and gas fractions, with an inert remainder.
+
+At each shared season boundary, finish local production, update water, withdraw opted-in irrigation from ice above the reserve, then update fertility, atmosphere, wildlife and the healthy-season streak before harvest and trade. The new research rate applies to subsequent time. Active play, offline catch-up and the next-harvest preview use the same environmental transitions. Recovery restores bonuses without replacing equipment. Keep the four seasonal phases, installation choices, last irrigation use and streak in the save.
 
 ## Engineering checks
 

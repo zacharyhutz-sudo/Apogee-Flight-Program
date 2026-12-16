@@ -550,3 +550,126 @@ test("recent surveys stay in arrival order when both return offline",()=>{
   assert.deepEqual(n,online);
   assert.deepEqual(n.atlas.charted,[1,6,56]);
 });
+
+import {potential,plan,baseline,habitability,install,ecoIssue,living,evolve,validEcosystem} from "../src/program/ecology.ts";
+import {science} from "../src/program/stars.ts";
+const construct=(p,id,build)=>expedition(p,{star:"ecosystem",id,build});
+test("survey budgets sustain a living world across wet and dry seasons for every open biome",()=>{
+  const totals=new Set();
+  for(const seed of [0,1,43,72091,0xffffffff]){
+    for(let id=0;id<limit;id++){
+      const kind=planet(seed,id).kind,terrain=potential(seed,id,kind),budget=plan(terrain);
+      const b={metal:180,ice:180,level:2,work:0,data:0,yard:false};
+      if(kind==="Basalt"){
+        assert.deepEqual(budget.order,[]);
+        assert.equal(habitability(terrain),0);
+        assert.ok(ecoIssue(b,terrain,"air"));
+        continue;
+      }
+      assert.ok(habitability(baseline(terrain,0))<habitability(terrain));
+      totals.add(budget.order.length);
+      let metal=0,ice=0;
+      for(const key of budget.order){
+        for(let j=0;j<12&&ecoIssue(b,terrain,key)&&b.ecosystem;j++)evolve(b.ecosystem,terrain,"balanced");
+        assert.equal(ecoIssue(b,terrain,key),"",seed+" · "+id+" · "+key);
+        b.metal=b.ice=180;
+        install(b,terrain,key);
+        metal+=180-b.metal;ice+=180-b.ice;
+        assert.ok(validEcosystem(b,kind));
+      }
+      assert.equal(metal,budget.metal);
+      assert.equal(ice,budget.ice);
+      for(let j=0;j<32;j++){
+        evolve(b.ecosystem,terrain,"balanced");
+        assert.ok(validEcosystem(b,kind));
+        if(j>=20){
+          assert.ok(living(b),seed+" · "+id);
+          assert.equal(habitability(b.ecosystem),100);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...totals].sort(),[1,2,3,4]);
+});
+
+test("biosphere construction respects resources, project gates and airless worlds",()=>{
+  const {s,p,n}=civilization(),b=colony(n,0);
+  for(const id of [0,1,2,3,12,14,95,-1])assert.ok(construct(p,id,"basin"));
+  b.level=2;colony(n,2).level=2;
+  const before=structuredClone(n);
+  for(const key of ["reserve","bogus","toString",null])assert.ok(construct(p,0,key));
+  assert.ok(construct(p,2,"air"));assert.deepEqual(n,before);
+  assert.equal(construct(p,0,"basin"),"");
+  assert.equal(b.metal,85);assert.equal(b.ice,55);
+  assert.ok(construct(p,0,"basin"));assert.equal(construct(p,0,"air"),"");
+  assert.ok(construct(p,0,"soil"));assert.equal(b.metal,5);assert.equal(b.ice,20);
+  assert.ok(validate(s).program.frontier.stars);
+  for(const patch of [null,{spent:21},{irrigating:1},{water:101},{oxygen:-1},{carbon:Infinity},{life:65},{soil:1.1},{streak:2},{phase:4},{built:[]},{built:["air","air"]},{built:["bogus"]}]){
+    const bad=structuredClone(n);
+    const base=colony(bad,0);
+    base.ecosystem=patch===null?null:{...base.ecosystem,...patch};
+    assert.equal(validNetwork(bad),false);
+  }
+  colony(n,2).ecosystem=structuredClone(b.ecosystem);assert.equal(validNetwork(n),false);
+});
+test("a mature colony earns, loses and recovers bonuses without losing its investments",()=>{
+  const {s,p,n,cmd}=civilization(),b=colony(n,0);b.level=2;b.metal=b.ice=180;
+  const initial=outlook(b,"Desert").harvest;
+  for(const key of ["basin","air","soil"])assert.equal(construct(p,0,key),"");
+  advanceStars(n,600);assert.equal(construct(p,0,"reserve"),"");
+  p.lastRealTimestampMs=1000;
+  const loaded=validate(s).program;
+  const offline=applyOfflineProgress(loaded,1921000).state.frontier.stars;
+  for(let i=0;i<1920;i++)advanceStars(n,1);
+  const e=b.ecosystem,off=colony(offline,0);
+  assert.deepEqual(e,off.ecosystem);assert.deepEqual(b.society,off.society);
+  assert.ok(Math.abs(b.data-off.data)<1e-8);assert.ok(living(b));
+  const dry=structuredClone(b);delete dry.ecosystem;
+  assert.equal(science(b,0,n.seed)-science(dry,0,n.seed),10);
+  assert.equal(outlook(b,"Desert").harvest,initial+4);
+  cmd(0,"focus",{focus:"industry"});advanceStars(n,1200);
+  assert.ok(!living(b));assert.equal(e.streak,0);
+  assert.equal(science(b,0,n.seed)-labs(b),planet(n.seed,0).rd);
+  cmd(0,"focus",{focus:"ecology"});advanceStars(n,1200);
+  assert.ok(living(b));assert.equal(e.built.length,4);assert.ok(validNetwork(n));
+});
+test("a prairie with suitable air and water can start directly with a reserve",()=>{
+  const {p,n}=civilization();
+  n.sites[5]={base:{level:2,metal:45,ice:40,work:0,yard:false,data:0}};
+  assert.equal(construct(p,5,"reserve"),"");
+  advanceStars(n,240);assert.equal(colony(n,5).ecosystem.streak,1);
+  advanceStars(n,239);assert.equal(living(colony(n,5)),false);
+  advanceStars(n,1);assert.equal(living(colony(n,5)),true);
+});
+
+test("ice irrigation can replace a catchment, protects reserves and spends before trade",()=>{
+  const {p,n,s,cmd}=civilization(),b=colony(n,0),target=colony(n,1);
+  b.level=2;b.ice=b.metal=180;
+  const irrigate=enabled=>expedition(p,{star:"irrigate",id:0,enabled});
+  assert.ok(irrigate(true));
+  assert.equal(construct(p,0,"soil"),"");
+  assert.equal(construct(p,0,"air"),"");
+  assert.ok(irrigate("yes"));
+  assert.equal(irrigate(true),"");
+  assert.equal(cmd(0,"route",{cargo:"ice",to:1}),"");
+  target.ice=0; b.ice=44;n.elapsed=119;
+  const live=structuredClone(n);
+  advanceStars(n,1);
+  for(let i=0;i<8;i++)advanceStars(live,.125);
+  assert.deepEqual(colony(live,0).ecosystem,b.ecosystem);
+  assert.equal(b.ecosystem.spent,14);
+  assert.equal(b.society.route.last,0);
+  assert.ok(b.ice>=30&&b.ice<31);
+  assert.equal(cmd(0,"stop"),"");
+  assert.equal(validate(s).program.frontier.stars.sites[0].base.ecosystem.irrigating,true);
+  advanceStars(n,720);
+  assert.equal(construct(p,0,"reserve"),"");
+  advanceStars(n,1800);
+  assert.ok(living(b));
+  assert.equal(irrigate(false),"");
+  advanceStars(n,960);
+  assert.equal(b.ecosystem.spent,0);assert.ok(!living(b));
+  assert.equal(construct(p,0,"basin"),"");
+  advanceStars(n,1920);
+  assert.ok(living(b));assert.equal(b.ecosystem.spent,0);
+});

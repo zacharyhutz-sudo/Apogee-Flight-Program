@@ -1,0 +1,106 @@
+.bio-horizon {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #456581;
+  border-radius: 8px;
+  background:
+    radial-gradient(
+      ellipse at 80% 110%,
+      color-mix(in srgb, var(--hue) 42%, #112236),
+      transparent 70%
+    ),
+    #08152a;
+}
+.bio-horizon svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  z-index: -1;
+}
+.bio-horizon div {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  color: var(--teal);
+  font-size: 14px;
+}
+.bio-horizon span {
+  font-weight: 600;
+  color: #e2ecfa;
+}
+.bio-horizon strong {
+  font: 500 39px var(--mono);
+  color: white;
+}
+.bio-horizon strong small {
+  font-size: 15px;
+  color: #acc7dd;
+}
+.stellar .bio-hint {
+  border-left: 3px solid var(--teal);
+  padding: 6px 10px;
+  background: #142943;
+}
+.stellar.bio article {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.bio-reading {
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid #bcdcff22;
+}
+.bio-reading div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bio-reading strong {
+  margin-left: auto;
+  font: 500 13px var(--mono);
+}
+.bio-reading svg {
+  color: #85dcd5;
+}
+.bio-reading small {
+  white-space: nowrap;
+}
+.stellar .bio-reading progress {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  accent-color: #f2b969;
+}
+.stellar .bio-reading progress.met {
+  accent-color: #66dbbd;
+}
+.stellar .bio-built {
+  border-color: #7cecbe;
+}
+.stellar .bio-link {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(120deg, #195251, #14364c);
+  border-color: #408884;
+}
+.stellar .bio-link strong {
+  margin-left: auto;
+  color: #89efd9;
+  font: 500 13px var(--mono);
+}
+@media (max-width: 375px) {
+  .bio-horizon svg {
+    right: -14px;
+  }
+  .bio-reading strong {
+    font-size: 12px;
+  }
+  .bio-reading {
+    font-size: 13px;
+  }
+}

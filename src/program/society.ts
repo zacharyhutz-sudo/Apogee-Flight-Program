@@ -1,3 +1,4 @@
+import {bonusFood} from "./ecology.ts";
 import type { Colony, Network } from "./stars.ts";
 
 export const cycleSeconds = 120;
@@ -73,7 +74,7 @@ export const nativeFood = (kind: string) =>
 
 export function outlook(b: Colony, kind: string) {
   const s = community(b);
-  const yieldBase = nativeFood(kind) + b.level + s.farms * 4 + (s.focus === "farming" ? 8 : 0);
+  const yieldBase = nativeFood(kind) + b.level + bonusFood(b) + s.farms * 4 + (s.focus === "farming" ? 8 : 0);
   const harvest = s.stability < 40 ? Math.floor(yieldBase / 2) : yieldBase;
   const demand = Math.ceil(s.people / 4);
   return {

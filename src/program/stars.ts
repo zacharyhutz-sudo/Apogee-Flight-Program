@@ -1,4 +1,15 @@
 import {
+  type Ecosystem,
+  type EcoAction,
+  systems,
+  ecoIssue,
+  install,
+  potential,
+  evolve,
+  validEcosystem,
+  bonusScience,
+} from "./ecology.ts";
+import {
   sectorOf,
   sectorPoint,
   sectorSize,
@@ -152,6 +163,7 @@ export const kits = {
 export type Kit = keyof typeof kits;
 export type Voyage = { from: number; kit: Kit; left: number };
 export type Colony = {
+  ecosystem?: Ecosystem;
   society?: Society;
   metal: number;
   ice: number;
@@ -168,6 +180,7 @@ export type Network = {
   sites: (Site | null)[];
 };
 export type StarAction =
+  | EcoAction
   | SurveyAction
   | CivicAction
   | { star: "yard" | "project"; id: number }
@@ -301,7 +314,9 @@ export function project(n: Network, id: number) {
 }
 export function science(b: Colony, id: number, seed: number) {
   const rate = planet(seed, id).rd;
-  return (b.level === 2 ? rate : b.level === 1 ? 12 : 6) + labs(b);
+  return (
+    (b.level === 2 ? rate : b.level === 1 ? 12 : 6) + labs(b) + bonusScience(b)
+  );
 }
 export function returns(n: Network) {
   let ready = 0,
@@ -358,6 +373,18 @@ export function starIssue(f: Frontier, a: StarAction) {
   }
   const b = colony(n, a.id);
   if (!b) return "Establish a colony first.";
+  if (a.star === "irrigate")
+    return b.ecosystem && typeof a.enabled === "boolean"
+      ? ""
+      : "Build a biosphere installation first.";
+  if (a.star === "ecosystem")
+    return (
+      ecoIssue(
+        b,
+        potential(n.seed, a.id, planet(n.seed, a.id).kind),
+        a.build,
+      ) || deficit(b, systems[a.build])
+    );
   if (a.star === "yard")
     return b.yard ? "Shipyard already operational." : deficit(b, yard);
   const work = project(n, a.id);
@@ -384,6 +411,19 @@ export function starOrder(p: Program, a: StarAction) {
         n.sites.push(...Array(sectorSize).fill(null));
       g.probes.push({ id: a.id - (a.id % 3), left: probeTime(a.id) });
     }
+    return "";
+  }
+  if (a.star === "irrigate") {
+    colony(f.stars, a.id)!.ecosystem!.irrigating = a.enabled;
+    return "";
+  }
+  if (a.star === "ecosystem") {
+    const n = f.stars!;
+    install(
+      colony(n, a.id)!,
+      potential(n.seed, a.id, planet(n.seed, a.id).kind),
+      a.build,
+    );
     return "";
   }
   if (a.star === "civic") {
@@ -435,6 +475,9 @@ export function advanceStars(n: Network | undefined, seconds: number) {
   let elapsed = n.elapsed ?? 0;
   // Most live frames only need production. Resolve climates once per catch-up.
   let kinds: string[] | undefined;
+  let active:
+    | { base: Colony; terrain: ReturnType<typeof potential> }[]
+    | undefined;
   while (seconds > 0) {
     const dt = Math.min(cycleSeconds - elapsed, seconds);
     advanceInterval(n, dt);
@@ -442,6 +485,17 @@ export function advanceStars(n: Network | undefined, seconds: number) {
     seconds -= dt;
     if (elapsed >= cycleSeconds) {
       kinds ??= n.sites.map((s, id) => (s ? planet(n.seed, id).kind : ""));
+      // Orders cannot change during catch-up. Only commissioned ecosystems tick.
+      active ??= n.sites.flatMap((site, id) =>
+        site && "base" in site && site.base.ecosystem
+          ? [{ base: site.base, terrain: potential(n.seed, id, kinds![id]) }]
+          : [],
+      );
+      for (const { base, terrain } of active) {
+        const e = base.ecosystem!;
+        evolve(e, terrain, base.society?.focus ?? "balanced", base.ice);
+        base.ice -= e.spent ?? 0;
+      }
       season(n, kinds, storage);
       elapsed = 0;
     }
@@ -528,6 +582,7 @@ export function validNetwork(n: Network) {
       if (
         !b ||
         !validSociety(n, id, b) ||
+        !validEcosystem(b, planet(n.seed, id).kind) ||
         typeof b.yard !== "boolean" ||
         ![0, 1, 2].includes(b.level) ||
         ![b.metal, b.ice, b.work, b.data].every(
