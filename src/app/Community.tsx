@@ -36,7 +36,7 @@ function View({ n, id }: { n: Network; id: number }) {
       viewBox="0 0 320 112"
       className="solar-chart"
       role="img"
-      aria-label={label(id) + " habitat with " + s.farms + " greenhouses"}
+      aria-label={label(id,n.seed) + " habitat with " + s.farms + " greenhouses"}
     >
       <defs>
         <linearGradient id="local-sky" x2="0" y2="1">
@@ -188,7 +188,7 @@ export function Community({
     <section className="expeditions stellar citizens">
       <div className="exp-nav">
         <button onClick={back}>
-          <ArrowLeft size={16} /> Back to {label(id)}
+          <ArrowLeft size={16} /> Back to {label(id,n.seed)}
         </button>
         <View n={n} id={id} />
         <div className="exp-summary">
@@ -327,7 +327,7 @@ export function Community({
               {route ? (
                 <>
                   <p>
-                    {label(id)} → {label(route.to)} · {route.cargo}
+                    {label(id,n.seed)} → {label(route.to,n.seed)} · {route.cargo}
                   </p>
                   {destination}
                   <p>
@@ -358,7 +358,7 @@ export function Community({
                     >
                       {others.map((i) => (
                         <option value={i} key={i}>
-                          {label(i)}
+                          {label(i,n.seed)}
                         </option>
                       ))}
                     </select>
@@ -418,7 +418,7 @@ export function Community({
                 const r = colony(n, i)!.society!.route!;
                 return (
                   <p key={i}>
-                    {label(i)} · {r.last} {r.cargo} last harvest
+                    {label(i,n.seed)} · {r.last} {r.cargo} last harvest
                   </p>
                 );
               })}

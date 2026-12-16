@@ -183,7 +183,7 @@ test("build a generation ship, restore its voyage, develop a colony and launch f
   const viewport=page.viewportSize();
   if(viewport.width===390)await page.setViewportSize({width:320,height:568});
   await tap("Build orbital shipyard");
-  await tap("Select Neris");await tap("Neris c");
+  await tap("Select Neris");await tap("Send survey probe");await away(48);await tap("Neris c");
   await tap("Reservoir");
   await expect(btn(page,"Launch to Neris c")).toBeDisabled();
   await away(300);await snap("plan");
@@ -209,7 +209,7 @@ test("build a generation ship, restore its voyage, develop a colony and launch f
   await expect(page.getByLabel("Launch shipyard")).toHaveValue("13");
   await tap("Launch to Neris d");await away(110);
   await tap("Network");await snap("network");
-  await expect(page.locator(".stellar")).toContainText("2/15 settled");
+  await expect(page.locator(".stellar")).toContainText("2/6 settled");
   await page.getByRole("button",{name:/^Collect \d+ RD/}).click();
   await expect(btn(page,"Collect 0 RD")).toBeDisabled();
 });
@@ -251,4 +251,49 @@ test("manage greenhouses, food trade and a growing colony across reload",async({
   await tap("Trade");await snap("sent");await tap("Stop route");
   await tap("Back to Luma b");await tap("Network");
   await expect(page.locator(".stellar")).toContainText("0 routes");
+});
+
+test("survey a new sector, compare worlds, inspect terrain and establish a distant colony",async({page})=>{
+  await start(page,s=>{
+    s.view="lunar";
+    const f=s.program.frontier=frontier();
+    Object.assign(f.mars,{surveyed:true,station:1,pathfinder:{stage:"surface",remaining:0,fast:false,speed:62,heat:80,angle:12,impact:2,
+      ore:120,water:120,time:0,array:true,drill:true,habitat:true,crew:true,climate:{completed:5,remaining:0,rapid:false}}});
+    f.outer={metal:180,ice:180,landed:true,forge:true,well:true,dome:true,crew:true,data:0,trip:null};
+    f.stars={seed:43,sites:Array(15).fill(null)};
+  });
+  let time=await page.evaluate(()=>Date.now());await page.clock.setFixedTime(new Date(time));
+  async function away(seconds){
+    await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+    time+=seconds*1000;await page.clock.setFixedTime(new Date(time));
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  }
+  const tap=name=>btn(page,name).click();
+  async function snap(name){
+    if(process.env.CHART_SCREEN)await page.screenshot({path:"/tmp/"+name+page.viewportSize().width+".png"});
+    expect(await page.locator("dialog").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+  }
+  await tap("Expeditions");await tap("Stars");await tap("Galaxy");await snap("atlas");
+  await tap("Explore Veil sector");await snap("probe");
+  await expect(page.getByText(/Uncharted/)).toBeVisible();
+  await expect(page.getByRole("button",{name:/Launch to/})).toHaveCount(0);
+  await tap("Send survey probe");await page.reload();await tap("Expeditions");await tap("Stars");await tap("Galaxy");
+  await page.getByRole("button",{name:/ · 1m| · 0m/}).first().click();
+  await away(70);await tap("Pin world");
+  await page.locator(".planet-picker button").nth(1).click();await tap("Pin world");
+  await page.locator(".planet-picker button").nth(2).click();await tap("Pin world");
+  await tap("Compare (3)");await snap("compare");
+  await expect(page.getByRole("table")).toContainText("RD / hour");
+  if(page.viewportSize().width===390){
+    await page.setViewportSize({width:320,height:568});await snap("compare");
+    await page.setViewportSize({width:390,height:844});
+  }
+  await btn(page,"Unpin").last().click();await expect(btn(page,"Compare (2)")).toBeVisible();
+  await page.getByRole("button",{name:/^Visit /}).last().click();
+  await tap("Surface");await tap("West");await snap("ridge");
+  await tap("East");await expect(page.locator(".surface")).toContainText("Eastern shelf");
+  await page.getByRole("button",{name:/Back to/}).click();
+  await page.getByRole("button",{name:/Launch to/}).click();await away(5000);
+  await tap("Surface");await snap("surface");
+  await expect(page.locator(".surface")).toContainText("residents");
 });

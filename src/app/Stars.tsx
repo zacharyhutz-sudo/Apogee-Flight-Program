@@ -1,3 +1,21 @@
+import {
+  Comparison,
+  Galaxy,
+  ProbeStatus,
+  Signal,
+  Report,
+  Surface,
+  duration,
+} from "./Explore";
+import {
+  known,
+  probeFor,
+  probeCost,
+  probeTime,
+  sectorOf,
+  sectorNames,
+  limit,
+} from "../program/galaxy";
 import { Community } from "./Community";
 import { community, industry, labs, outlook, safe } from "../program/society";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -5,7 +23,8 @@ import { ArrowLeft, Orbit, Radio, Telescope } from "lucide-react";
 import {
   science,
   stars,
-  hulls,
+  vesselName,
+  starAt,
   planet,
   landscape,
   colony,
@@ -48,6 +67,11 @@ function Chart({
   choose: (id: number) => void;
 }) {
   const active = system(id);
+  const sector = sectorOf(id);
+  const indices = sector
+    ? Array.from({ length: 5 }, (_, i) => sector * 5 + 1 + i)
+    : [0, 1, 2, 3, 4, 5];
+  const local = indices.map((i) => starAt(i, n.seed));
   return (
     <div className="star-chart" role="group" aria-label="Star map">
       <svg viewBox="0 0 360 180" preserveAspectRatio="none" aria-hidden="true">
@@ -75,21 +99,29 @@ function Chart({
             opacity={i % 5 ? 0.55 : 0.9}
           />
         ))}
-        {stars.slice(1).map((s, i) => (
-          <path
-            key={i}
-            d={"M57.6 90L" + 3.6 * s.x + " " + 1.8 * s.y}
-            fill="none"
-            stroke="#578ab4"
-            strokeDasharray="2 5"
-            opacity=".6"
-          />
-        ))}
+        {!sector &&
+          stars
+            .slice(1)
+            .map((s, i) => (
+              <path
+                key={i}
+                d={"M57.6 90L" + 3.6 * s.x + " " + 1.8 * s.y}
+                fill="none"
+                stroke="#578ab4"
+                strokeDasharray="2 5"
+                opacity=".6"
+              />
+            ))}
         {n.sites.map((site, i) => {
           if (!site || !("base" in site) || !site.base.society?.route)
             return null;
-          const a = stars[system(i)],
-            b = stars[system(site.base.society.route.to)];
+          if (
+            sectorOf(i) !== sector ||
+            sectorOf(site.base.society.route.to) !== sector
+          )
+            return null;
+          const a = starAt(system(i), n.seed),
+            b = starAt(system(site.base.society.route.to), n.seed);
           const x = a.x * 3.6,
             y = a.y * 1.8;
           return (
@@ -100,7 +132,7 @@ function Chart({
               fill="none"
               strokeDasharray="5 3"
               d={
-                a === b
+                system(i) === system(site.base.society.route.to)
                   ? "M" + x + " " + y + "c-40 -35 40 -35 0 0"
                   : "M" +
                     x +
@@ -119,9 +151,11 @@ function Chart({
           );
         })}
         {flights(n).map((v) => {
-          const a = stars[system(v.from)],
-            b = stars[system(v.id)],
-            u = 1 - v.left / travel(v.from, v.id);
+          if (sectorOf(v.from) !== sector || sectorOf(v.id) !== sector)
+            return null;
+          const a = starAt(system(v.from), n.seed),
+            b = starAt(system(v.id), n.seed),
+            u = 1 - v.left / travel(v.from, v.id, n.seed);
           if (u < 0) return null;
           return (
             <g key={v.id} stroke="#ffc558" fill="#ffc558">
@@ -154,7 +188,8 @@ function Chart({
           );
         })}
       </svg>
-      {stars.map((s, i) => {
+      {local.map((s, slot) => {
+        const i = indices[slot];
         const settled =
           i === 0 ||
           n.sites.some((site, j) => system(j) === i && site && "base" in site);
@@ -169,7 +204,13 @@ function Chart({
             <i style={{ color: s.color }} />
             <span>
               {s.name}
-              {settled ? " •" : ""}
+              {settled
+                ? " •"
+                : probeFor(n, (i - 1) * 3)
+                  ? " …"
+                  : known(n, (i - 1) * 3)
+                    ? " ✓"
+                    : " ?"}
             </span>
           </button>
         );
@@ -281,10 +322,12 @@ function Globe({ n, id }: { n: Network; id: number }) {
   );
 }
 
-function Transit({ id, v }: { id: number; v: Voyage }) {
-  const time = travel(v.from, id),
+function Transit({ id, v, n }: { id: number; v: Voyage; n: Network }) {
+  const time = travel(v.from, id, n.seed),
     build = v.left > time;
-  const years = Math.floor((1 - v.left / time) * distance(v.from, id) * 10);
+  const years = Math.floor(
+    (1 - v.left / time) * distance(v.from, id, n.seed) * 10,
+  );
   return (
     <article>
       <header>
@@ -292,7 +335,7 @@ function Transit({ id, v }: { id: number; v: Voyage }) {
         <b>{clock(v.left)}</b>
       </header>
       <p>
-        {hulls[id]} · {label(v.from)} → {label(id)}
+        {vesselName(id)} · {label(v.from, n.seed)} → {label(id, n.seed)}
       </p>
       <small>
         {kits[v.kit].name} · {kits[v.kit].metal} metal + {kits[v.kit].ice} ice
@@ -330,7 +373,18 @@ export function StarPanel({
     n = f.stars;
   const [id, pick] = useState(initial);
   const [managing, manage] = useState(false);
-  const [list, setList] = useState(false);
+  const [view, setView] = useState<"galaxy" | "compare" | "list" | "chart">(
+    "chart",
+  );
+  const overview = view === "galaxy",
+    compare = view === "compare",
+    list = view === "list";
+  const [surface, visit] = useState(false);
+  function mode(next: typeof view) {
+    setView(next);
+    setNote("");
+  }
+
   const [origin, setOrigin] = useState<number>(home);
   const [kit, pack] = useState<Kit>("foundry");
   const [note, setNote] = useState("");
@@ -340,13 +394,14 @@ export function StarPanel({
     panel.current.scrollTop = 0;
     const dialog = panel.current.closest("dialog");
     if (dialog) dialog.scrollTop = 0;
-  }, [id, list, !!n, managing]);
+  }, [id, view, !!n, managing, surface]);
   function choose(i: number) {
     pick(i);
-    setList(false);
-    setNote("");
+    mode("chart");
     if (n && i !== home)
-      setOrigin(yards(n).sort((a, b) => travel(a, i) - travel(b, i))[0]);
+      setOrigin(
+        yards(n).sort((a, b) => travel(a, i, n.seed) - travel(b, i, n.seed))[0],
+      );
   }
   function command(a: StarAction, title: string, style = "primary") {
     const why = starIssue(f, a);
@@ -374,7 +429,8 @@ export function StarPanel({
     const w = stock(f, i)!;
     return (
       <small>
-        {label(i)} · {Math.floor(w.metal)} metal · {Math.floor(w.ice)} ice
+        {label(i, n?.seed)} · {Math.floor(w.metal)} metal · {Math.floor(w.ice)}{" "}
+        ice
       </small>
     );
   };
@@ -436,8 +492,8 @@ export function StarPanel({
               <Orbit size={17} /> Callisto orbital shipyard
             </header>
             <p>
-              Send generation ships to 15 worlds across five systems. A new
-              colony can build its own shipyard.
+              Luma is already surveyed. Send probes to uncover new worlds across
+              12 sectors, then launch generation ships from your own colonies.
             </p>
             {funds(home)}
             <strong>
@@ -452,6 +508,10 @@ export function StarPanel({
         </div>
       </section>
     );
+  if (surface && known(n, id) && id !== home)
+    return <Surface n={n} id={id} back={() => visit(false)} />;
+  const pins = n.atlas?.pins ?? [];
+  const surveyed = n.atlas?.charted.length ?? 5;
   const settled = n.sites.filter((s) => s && "base" in s).length;
   const pending = flights(n),
     data = returns(n);
@@ -479,22 +539,41 @@ export function StarPanel({
           <button onClick={back}>
             <ArrowLeft size={15} /> Back
           </button>
-          <button aria-pressed={!list} onClick={() => setList(false)}>
-            Map
+          <button aria-pressed={overview} onClick={() => mode("galaxy")}>
+            Galaxy
           </button>
           <button
             aria-pressed={list}
             onClick={() => {
               setNote("");
-              setList(true);
+              mode("list");
             }}
           >
             Network
           </button>
         </div>
-        <Chart n={n} id={id} choose={choose} />
+        {overview ? (
+          <Galaxy n={n} choose={choose} />
+        ) : (
+          <div className={compare ? "compare-map" : undefined}>
+            <Chart n={n} id={id} choose={choose} />
+          </div>
+        )}
+        <div className="exp-tabs local-controls">
+          <button
+            aria-pressed={!overview && !compare && !list}
+            onClick={() => mode("chart")}
+          >
+            {sectorNames[sectorOf(id)]} map
+          </button>
+          <button aria-pressed={compare} onClick={() => mode("compare")}>
+            Compare ({pins.length})
+          </button>
+        </div>
         <div className="exp-summary">
-          <span>{settled}/15 settled</span>
+          <span>
+            {settled}/{surveyed * 3} settled
+          </span>
           <span>{pending.length} en route</span>
         </div>
         {list && (
@@ -506,7 +585,32 @@ export function StarPanel({
       </div>
       <div className="exp-body" ref={panel}>
         {note && <p role="status">{note}</p>}
-        {list ? (
+        {overview ? (
+          <>
+            <ProbeStatus n={n} choose={choose} />
+            <article>
+              <header>
+                Galaxy atlas
+                <b>
+                  {surveyed}/{limit / 3} systems
+                </b>
+              </header>
+              <p>
+                {limit} worlds · {settled} colonies
+              </p>
+              <small>
+                Gold lines show interstellar voyages. Green lines show trade.
+                Stars marked ? still need a probe.
+              </small>
+            </article>
+          </>
+        ) : compare ? (
+          <Comparison
+            n={n}
+            choose={choose}
+            unpin={(i) => command({ star: "pin", id: i }, "Unpin", "")}
+          />
+        ) : list ? (
           <>
             <article>
               <header>
@@ -529,14 +633,19 @@ export function StarPanel({
                 </span>
               </div>
             )}
-            {settled === 15 && (
+            {n.atlas?.probes.map((p) => (
+              <button key={p.id} onClick={() => choose(p.id)}>
+                Survey {starAt(system(p.id), n.seed).name} · {duration(p.left)}
+              </button>
+            ))}
+            {settled === limit && (
               <p role="status">
-                All fifteen worlds settled. Your colonies span six star systems.
+                All 180 worlds settled. Your colonies span 12 sectors.
               </p>
             )}
             {pending.map((v) => (
               <button key={v.id} onClick={() => choose(v.id)}>
-                {label(v.id)} · Arrival in {clock(v.left)}
+                {label(v.id, n.seed)} · Arrival in {clock(v.left)}
               </button>
             ))}
             {towns
@@ -550,7 +659,7 @@ export function StarPanel({
                     onClick={() => choose(i)}
                   >
                     <div>
-                      {label(i)}
+                      {label(i, n.seed)}
                       <strong
                         className={!safe(b) || net < 0 ? "attention" : ""}
                       >
@@ -574,7 +683,8 @@ export function StarPanel({
                     </span>
                     {s.route && (
                       <span>
-                        → {label(s.route.to)} · {s.route.last} {s.route.cargo}
+                        → {label(s.route.to, n.seed)} · {s.route.last}{" "}
+                        {s.route.cargo}
                       </span>
                     )}
                   </button>
@@ -587,18 +697,42 @@ export function StarPanel({
         ) : !c ? (
           <article>
             <header>Sol · Callisto</header>
+            <button className="primary" onClick={() => mode("galaxy")}>
+              Explore galaxy
+            </button>
             {funds(home)}
             <p>
               Select a star to compare its three planets. Dots mark inhabited
               systems. Open Network to collect research and revisit colonies.
             </p>
             {pending.length > 0 && (
-              <button onClick={() => setList(true)}>
+              <button onClick={() => mode("list")}>
                 Track voyages · {pending.length}
               </button>
             )}
             <button onClick={() => choose(0)}>Explore Luma</button>
           </article>
+        ) : !known(n, id) ? (
+          <>
+            <Signal
+              n={n}
+              id={id}
+              button={
+                <>
+                  {funds(home)}
+                  <strong>
+                    {probeCost.metal} metal + {probeCost.ice} ice ·{" "}
+                    {duration(probeTime(id))}
+                  </strong>
+                  {command({ star: "probe", id }, "Send survey probe")}
+                </>
+              }
+            />
+            <small>
+              {sectorNames[sectorOf(id)]} sector · Tap another star to scout a
+              different system.
+            </small>
+          </>
         ) : (
           <>
             <div className="exp-tabs planet-picker">
@@ -608,7 +742,7 @@ export function StarPanel({
                   aria-pressed={i === id}
                   onClick={() => choose(i)}
                 >
-                  {label(i)}
+                  {label(i, n.seed)}
                 </button>
               ))}
             </div>
@@ -627,8 +761,16 @@ export function StarPanel({
               </div>
               <p>{c.description}</p>
             </article>
+            <div className="exp-tabs local-controls">
+              <button onClick={() => visit(true)}>Surface</button>
+              {command(
+                { star: "pin", id },
+                pins.includes(id) ? "Unpin world" : "Pin world",
+                "",
+              )}
+            </div>
             {site && "flight" in site ? (
-              <Transit id={id} v={site.flight} />
+              <Transit id={id} v={site.flight} n={n} />
             ) : base ? (
               <>
                 <article>
@@ -707,6 +849,10 @@ export function StarPanel({
               </>
             ) : (
               <article>
+                <details>
+                  <summary>Survey report · {c.trait}</summary>
+                  <Report n={n} id={id} />
+                </details>
                 <header>
                   <Telescope size={16} />{" "}
                   {system(origin) === system(id)
@@ -715,7 +861,7 @@ export function StarPanel({
                   <b>
                     {system(origin) === system(id)
                       ? "In system"
-                      : distance(origin, id) + " ly"}
+                      : distance(origin, id, n.seed) + " ly"}
                   </b>
                 </header>
                 <label>
@@ -727,7 +873,7 @@ export function StarPanel({
                   >
                     {yards(n).map((i) => (
                       <option key={i} value={i}>
-                        {label(i)} · {clock(travel(i, id))}
+                        {label(i, n.seed)} · {clock(travel(i, id, n.seed))}
                       </option>
                     ))}
                   </select>
@@ -745,17 +891,17 @@ export function StarPanel({
                   ))}
                 </div>
                 <p>
-                  {hulls[id]} lands with {kits[kit].metal} metal +{" "}
+                  {vesselName(id)} lands with {kits[kit].metal} metal +{" "}
                   {kits[kit].ice} ice
                 </p>
                 <small>
                   Cost · {ship.metal} metal + {ship.ice} ice. 1 min assembly and{" "}
-                  {clock(travel(origin, id))} travel. Compressed time continues
-                  offline.
+                  {clock(travel(origin, id, n.seed))} travel. Compressed time
+                  continues offline.
                 </small>
                 {command(
                   { star: "launch", id, from: origin, kit },
-                  "Launch to " + label(id),
+                  "Launch to " + label(id, n.seed),
                 )}
               </article>
             )}

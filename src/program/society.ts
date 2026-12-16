@@ -68,12 +68,12 @@ export const labs = (b: Colony) =>
     ? (b.society.people - 12) / 4 + (b.society.focus === "science" ? 12 : 0)
     : 0;
 
+export const nativeFood = (kind: string) =>
+  kind === "Prairie" ? 6 : kind === "Ocean" ? 5 : kind === "Basalt" ? 3 : 4;
+
 export function outlook(b: Colony, kind: string) {
   const s = community(b);
-  const native =
-    kind === "Prairie" ? 6 : kind === "Ocean" ? 5 : kind === "Basalt" ? 3 : 4;
-  const yieldBase =
-    native + b.level + s.farms * 4 + (s.focus === "farming" ? 8 : 0);
+  const yieldBase = nativeFood(kind) + b.level + s.farms * 4 + (s.focus === "farming" ? 8 : 0);
   const harvest = s.stability < 40 ? Math.floor(yieldBase / 2) : yieldBase;
   const demand = Math.ceil(s.people / 4);
   return {

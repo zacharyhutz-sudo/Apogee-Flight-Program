@@ -1,0 +1,217 @@
+.stellar .galaxy {
+  position: relative;
+  aspect-ratio: 1.64;
+  min-height: 164px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #496689;
+  border-radius: 8px;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    #99698a 0%,
+    #384774 17%,
+    #121d3d 52%,
+    #070e1c 90%
+  );
+}
+.galaxy svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.stellar .galaxy button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 1px;
+  padding: 2px;
+  width: 21.4%;
+  height: 44px;
+  font-size: 13px;
+  border: 1px solid #8ea0c877;
+  background: #0b162ac9;
+  box-shadow: 0 2px 5px #050e23;
+}
+.stellar .galaxy button[data-known="true"] {
+  border-color: #76e4db;
+  background: #12334bc9;
+}
+.stellar .galaxy button[data-probe="true"] span {
+  color: #ffd581;
+}
+.stellar .galaxy button:active {
+  transform: translate(-50%, -50%);
+}
+.stellar .galaxy button span {
+  font: 11px var(--mono);
+  color: #78ece6;
+}
+.stellar .star-chart button {
+  width: 64px;
+  font-size: 11px;
+}
+.stellar .star-chart button span {
+  white-space: nowrap;
+}
+.stellar .local-controls .stellar-action {
+  flex: 1;
+}
+.stellar .local-controls button {
+  font-size: 13px;
+}
+.stellar .local-controls .stellar-action small {
+  grid-column: 1/-1;
+}
+.stellar .signal > svg {
+  width: 100%;
+  background: #091426;
+  border-radius: 6px;
+}
+.stellar summary {
+  cursor: pointer;
+  min-height: 42px;
+  line-height: 1.4;
+  padding: 10px 4px;
+  color: var(--teal);
+}
+.stellar .report {
+  display: grid;
+  gap: 7px;
+  padding: 10px 5px;
+}
+.stellar .report header {
+  font-size: 14px;
+}
+.stellar .report b {
+  white-space: normal;
+  text-align: right;
+}
+.survey-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.survey-stats span {
+  background: #091930;
+  color: var(--ink-muted);
+  padding: 7px;
+  font-size: 13px;
+  border-radius: 4px;
+}
+.survey-stats strong {
+  display: block;
+  color: #9de9da;
+  font: 500 14px var(--mono);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .surface .rover {
+    animation: traverse 14s ease-in-out alternate infinite;
+  }
+  .surface .beacon {
+    animation: blinkcity 2s ease-in-out alternate infinite;
+  }
+  .surface .weather-cloud {
+    animation: cloudpass 28s ease-in-out infinite alternate;
+  }
+  .surface .weather-drift {
+    animation: flakes 2s linear infinite;
+  }
+}
+@keyframes traverse {
+  from {
+    transform: translateX(-100px);
+  }
+  to {
+    transform: translateX(100px);
+  }
+}
+@keyframes blinkcity {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cloudpass {
+  from {
+    transform: translateX(-50px);
+  }
+  to {
+    transform: translateX(50px);
+  }
+}
+@keyframes flakes {
+  0% {
+    transform: translate(0, -10px);
+    opacity: 0;
+  }
+  35%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-22px, 23px);
+    opacity: 0;
+  }
+}
+@media (max-width: 375px) {
+  .stellar .galaxy button {
+    font-size: 11px;
+  }
+  .stellar .star-chart button {
+    font-size: 10px;
+  }
+}
+.stellar .comparison {
+  padding: 10px 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.comparison table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.22;
+}
+.comparison tr:nth-child(odd) {
+  background: #0b192b99;
+}
+.comparison th,
+.comparison td {
+  padding: 6px 2px;
+  overflow-wrap: anywhere;
+}
+.comparison tr > :first-child {
+  color: #b8cde0;
+  text-align: left;
+  width: 26%;
+  font-weight: 500;
+  padding-left: 4px;
+}
+.comparison td {
+  border-left: 1px solid #7898bd26;
+}
+.comparison tbody tr:nth-child(n + 8) td {
+  color: #89eddb;
+}
+.stellar .comparison button {
+  font-size: 13px;
+  padding: 3px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 699px) {
+  .stellar .compare-map {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  .comparison table,
+  .stellar .comparison button {
+    font-size: 12px;
+  }
+}

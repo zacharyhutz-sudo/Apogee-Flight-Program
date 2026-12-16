@@ -44,9 +44,17 @@ Generation ships use one assembly slot per yard. Departures free the slot and tr
 
 Frost, desert, prairie and ocean colonies have distinct two-stage restoration paths. Basalt settlements build sealed underground cities while their surfaces remain airless. Each completed project alters local yields and research. Production starts on arrival and rates change at completion, including during offline catch-up. The network collects whole research points from each colony, retaining fractions locally.
 
-**Civilization · Phase 17.** The 15 extrasolar worlds share a two-minute growing season. Ecology and planetary projects affect yields, and agricultural investment trades local construction supplies for food security and housing. Choices are reversible. A shortage suspends growth and bonuses without killing residents. Core production continues to let struggling settlements recover. Keep Earth, Moon, Mars and Callisto on their existing economies.
+**Civilization · Phase 17.** Extrasolar worlds share a two-minute growing season. Ecology and planetary projects affect yields, and agricultural investment trades local construction supplies for food security and housing. Choices are reversible. A shortage suspends growth and bonuses without killing residents. Core production continues to let struggling settlements recover. Keep Earth, Moon, Mars and Callisto on their existing economies.
 
 At each boundary, finish production and arrivals, harvest, reserve outgoing shipments, credit deliveries, feed residents, then update stability and growth. Exchange is simultaneous on the seasonal clock. Routes are standing orders with no separate freighter simulation. A delivery cannot be forwarded during the same exchange. Fractional season progress and route totals persist across saves.
+
+## Galaxy exploration · Phase 18
+
+Players choose which signals deserve a probe, which surveyed planets merit a generation ship and which colonies should become launch sites. A persistent seed places 55 new stars beyond the five original systems. Twelve sectors each contain five systems with three different climates per system. Worlds 0–14 retain their earlier properties. The atlas stores surveyed system IDs, up to two pending probes and up to three pinned planets. Older saves acquire the atlas on their first survey or pin.
+
+Uncharted stars reveal only broad orbital clues. A completed survey unlocks all three worlds together. Geological traits change resource yields, engineering cost, construction time or mature research output. Compare baseline production at landing with production after both projects. Keep the cost of the generation ship separate. Distant shipyards can shorten later journeys. Every world can sustain a settlement, but only four of the five climate types support open-air restoration.
+
+The sector and galaxy maps show local and cross-sector connections respectively. Surface views share a generated terrain profile across three adjacent locations. Climate, project stage, population and farms affect the scene. Weather is illustrative. Reduced motion disables the animated clouds, precipitation, beacons and rover.
 
 ## Engineering checks
 

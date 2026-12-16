@@ -122,7 +122,7 @@ export function Expeditions({m}:{m:ReturnType<typeof useMission>}) {
       <small>Automated trips use compressed time. Add 30s for return after each delivery. Orders run offline and leave your piloted flight untouched.</small>
     </>}
     {tab==="Fleet" && <>
-      {voyages.map(v=><button key={v.id} onClick={()=>openStars(v.id)}>{label(v.id)} · {clock(v.left)}</button>)}
+      {voyages.map(v=><button key={v.id} onClick={()=>openStars(v.id)}>{label(v.id,f.stars!.seed)} · {clock(v.left)}</button>)}
       {f.outer&&<article>
         <header>Argo<b>{argo?clock(argo.left):"Ready"}</b></header>
         <button onClick={()=>{notify("");showOuter(true)}}>{argo?jobs[argo.job].name:f.outer.landed?"Visit Callisto":"Open asteroid belt"}</button>

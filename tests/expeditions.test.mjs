@@ -298,6 +298,7 @@ test("independent shipyards launch concurrently, reject duplicate destinations a
   const s=callisto(),p=s.program,f=p.frontier;
   expedition(p,yardOrder);advanceFrontier(f,600);
   function send(id,from=home){assert.equal(expedition(p,launchStar(id,from)),"")}
+  assert.equal(expedition(p,{star:"probe",id:14}),"");
   send(0);
   assert.ok(expedition(p,launchStar(1)));
   advanceFrontier(f,1600);
@@ -322,19 +323,22 @@ test("independent shipyards launch concurrently, reject duplicate destinations a
   advanceFrontier(f,600);
   assert.ok(colony(n,14));
 });
-test("all fifteen worlds can be settled and developed with renewable local resources",()=>{
+test("all 180 worlds can be surveyed, settled and developed with renewable local resources",()=>{
   const s=callisto(),p=s.program,f=p.frontier;
   expedition(p,yardOrder);
-  for(let i=0;i<worldCount;i++){
+  f.stars.seed=43;
+  for(let i=0;i<limit;i++){
+    if(i&&i%3===0)assert.equal(expedition(p,{star:"probe",id:i}),"");
     advanceFrontier(f,600);
     assert.equal(expedition(p,launchStar(i)),"");
-    advanceFrontier(f,1800);
+    advanceFrontier(f,buildTime+travel(home,i,f.stars.seed)+1200);
     for(let j=0;j<2;j++){
       assert.equal(expedition(p,{star:"project",id:i}),"");
       advanceFrontier(f,900);
     }
     assert.equal(expedition(p,{star:"yard",id:i}),"");
   }
+  assert.equal(f.stars.atlas.charted.length,60);
   assert.ok(validate(s).program.frontier.stars.sites.every(s=>s.base.level===2&&s.base.yard));
 });
 
@@ -363,6 +367,7 @@ function civilization(){
   const s=callisto(),p=s.program;
   expedition(p,yardOrder);
   const n=p.frontier.stars;
+  delete n.atlas; // Phase 17 save with all five local stars already surveyed.
   n.seed=43;
   for(let i=0;i<4;i++)n.sites[i]={base:{metal:120,ice:120,level:0,work:0,data:0,yard:false}};
   return {s,p,n,cmd:(id,action,args={})=>expedition(p,{star:"civic",id,action,...args})};
@@ -469,4 +474,79 @@ test("pausing growth holds population while harvest and research continue",()=>{
   assert.equal(validate(s).program.frontier.stars.sites[0].base.society.paused,true);
   cmd(0,"growth");advanceStars(n,240);
   assert.equal(b.society.people,16);
+});
+
+import { known, limit, probeTime, sectorPoint } from "../src/program/galaxy.ts";
+import { starAt, label, project, distance } from "../src/program/stars.ts";
+test("exploration generates a reproducible catalog with unique names and reachable systems",()=>{
+  for(const seed of [0,1,939377,0xffffffff]){
+    const names=new Set(),types=new Set();
+    for(let id=0;id<limit;id++){
+      const c=planet(seed,id);
+      if(id%3===0)assert.equal(new Set([0,1,2].map(j=>planet(seed,id+j).kind)).size,3);
+      assert.ok(!names.has(label(id,seed)));names.add(label(id,seed));types.add(c.trait);
+      assert.ok(c.cost[0]<=180&&c.cost[1]<=180);
+      assert.ok(distance(-1,id,seed)>0);
+      assert.deepEqual(starAt(1+Math.floor(id/3),seed),starAt(1+Math.floor(id/3),seed));
+    }
+    assert.equal(names.size,180);assert.ok(types.size>=6);
+    assert.equal(new Set(Array.from({length:12},(_,i)=>JSON.stringify(sectorPoint(seed,i)))).size,12);
+  }
+  assert.notDeepEqual(starAt(6,1),starAt(6,2));
+  assert.equal(distance(-1,14,1),distance(-1,14,2));
+});
+test("a probe reveals exactly one system, persists and blocks duplicate spending",()=>{
+  const s=callisto(),p=s.program,f=p.frontier;
+  expedition(p,yardOrder);advanceFrontier(f,600);
+  const n=f.stars,cmd=(star,id)=>expedition(p,{star,id});
+  assert.equal(known(n,0),true);assert.equal(known(n,14),false);
+  assert.ok(expedition(p,launchStar(16)));assert.ok(cmd("pin",16));
+  assert.equal(cmd("probe",16),"");assert.ok(cmd("probe",17));
+  assert.equal(cmd("probe",179),"");assert.ok(cmd("probe",7));
+  assert.equal(f.outer.metal,150);assert.equal(f.outer.ice,156);
+  assert.equal(n.sites.length,180);
+  advanceFrontier(f,59);
+  assert.ok(expedition(p,launchStar(16)));
+  p.lastRealTimestampMs=1000;
+  const loaded=validate(s).program;
+  const resumed=applyOfflineProgress(loaded,2000).state;
+  const chart=resumed.frontier.stars;
+  assert.equal(known(chart,15),true);assert.equal(known(chart,17),true);assert.equal(known(chart,18),false);
+  assert.equal(known(chart,179),false);
+  assert.equal(expedition(resumed,launchStar(16)),"");
+  assert.ok(validNetwork(chart));
+  advanceStars(chart,5000);
+  assert.ok(colony(chart,16));assert.ok(known(chart,179));
+  assert.ok(project(chart,16).metal<=180);
+  assert.ok(validNetwork(chart));
+  for(const id of [0,1,2])assert.equal(cmd("pin",id),"");
+  advanceStars(n,500);
+  assert.ok(cmd("pin",16));assert.equal(cmd("pin",0),"");assert.equal(cmd("pin",16),"");
+  assert.deepEqual(validate(s).program.frontier.stars.atlas.pins,[1,2,16]);
+  for(const patch of [{pins:[1,1]},{charted:[1,60,61]},{charted:[1,1]},{probes:[{id:9,left:Infinity}]},{pins:[100]},{probes:[{id:0,left:5}]}]){
+    const broken=structuredClone(n);Object.assign(broken.atlas,patch);assert.equal(validNetwork(broken),false);
+  }
+});
+test("an old chart expands without disturbing voyages, residents or exports",()=>{
+  const {s,p,n,cmd}=civilization();
+  cmd(0,"route",{to:2,cargo:"ice"});
+  advanceStars(n,300);advanceFrontier(p.frontier,600);
+  assert.equal(expedition(p,launchStar(14)),"");
+  const old=structuredClone(n);
+  assert.equal(expedition(p,{star:"probe",id:166}),"");
+  assert.deepEqual(n.sites.slice(0,15),old.sites);
+  assert.ok(known(n,13));
+  assert.ok(validate(s).program.frontier.stars);
+  advanceStars(n,probeTime(166));assert.ok(known(n,167));
+});
+
+test("recent surveys stay in arrival order when both return offline",()=>{
+  const p=callisto().program;
+  expedition(p,yardOrder);
+  for(const id of [165,15])assert.equal(expedition(p,{star:"probe",id}),"");
+  const n=p.frontier.stars,online=structuredClone(n);
+  advanceStars(n,250);
+  for(let i=0;i<250;i++)advanceStars(online,1);
+  assert.deepEqual(n,online);
+  assert.deepEqual(n.atlas.charted,[1,6,56]);
 });

@@ -1,4 +1,21 @@
 import {
+  sectorOf,
+  sectorPoint,
+  sectorSize,
+  limit,
+  atlas,
+  advanceProbes,
+  probeFor,
+  probeTime,
+  probeCost,
+  validAtlas,
+  known,
+  roll,
+  generatedStar,
+  type Atlas,
+  type SurveyAction,
+} from "./galaxy.ts";
+import {
   changeSociety,
   civicIssue,
   cycleSeconds,
@@ -145,50 +162,73 @@ export type Colony = {
 };
 export type Site = { flight: Voyage } | { base: Colony };
 export type Network = {
+  atlas?: Atlas;
   elapsed?: number;
   seed: number;
   sites: (Site | null)[];
 };
 export type StarAction =
+  | SurveyAction
   | CivicAction
   | { star: "yard" | "project"; id: number }
   | { star: "launch"; id: number; from: number; kit: Kit }
   | { star: "download" };
 
-const validId = (id: number) =>
-  Number.isInteger(id) && id >= 0 && id < worldCount;
+const validId = (id: number) => Number.isInteger(id) && id >= 0 && id < limit;
 export const system = (id: number) => Math.floor(id / planetsPerStar) + 1;
-export const label = (id: number) =>
+export const starAt = (index: number, seed: number) =>
+  stars[index] ?? generatedStar(seed, index);
+export const label = (id: number, seed = 0) =>
   id === home
     ? "Callisto"
-    : stars[system(id)].name + " " + ["b", "c", "d"][id % 3];
-
-function roll(seed: number, key: number) {
-  let n = (seed + Math.imul(key + 1, 0x9e3779b9)) >>> 0;
-  n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
-  n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
-  return (n ^ (n >>> 16)) >>> 0;
-}
+    : starAt(system(id), seed).name + " " + ["b", "c", "d"][id % 3];
+export const vesselName = (id: number) =>
+  hulls[id % 15] + (id >= 15 ? " " + (sectorOf(id) + 1) : "");
 
 // Rotate the biome list per system so no three siblings are alike.
 export function planet(seed: number, id: number) {
-  const orbit = id % 3;
-  const index =
-    ((roll(seed, 0) % 5) +
-      system(id) * 2 +
-      orbit * (1 + (roll(seed, system(id)) % 4))) %
-    5;
+  const orbit = id % 3,
+    remote = id >= sectorSize;
+  // Retain the five original climate sequences. Elsewhere each star
+  // rolls its own first climate and step, with no repeated sibling.
+  const start = remote
+    ? roll(seed, 3500 + system(id)) % 5
+    : (roll(seed, 0) % 5) + system(id) * 2;
+  const index = (start + orbit * (1 + (roll(seed, system(id)) % 4))) % 5;
   const c = climates[index];
   const n = roll(seed, 100 + id);
-  const gravity = 55 + (n % 91);
+  const gravity = remote ? 35 + (n % 146) : 55 + (n % 91);
+  const geology = remote ? roll(seed, 2300 + id) : 0;
+  const richness = geology % 6;
+  const trait = [
+    "Standard terrain",
+    "Metal seams",
+    "Ice shelves",
+    c.kind === "Basalt" ? "Meteor belt" : "Storm belt",
+    "Rare crystals",
+    c.kind === "Basalt" ? "Stable crust" : "Mild seasons",
+  ][richness];
+  const extra = remote ? (geology >>> 12) % 36 : 0;
   return {
     ...c,
     gravity,
+    trait,
+    cost: [
+      c.cost[0] + extra + (richness === 3 ? 20 : 0),
+      c.cost[1] + (remote ? (geology >>> 18) % 36 : 0),
+    ] as const,
+    rd: c.rd + (richness === 4 ? 22 : richness === 3 ? 14 : 0),
     temperature: c.temp + ((n >>> 8) % 9) - 4,
-    metal: c.metal + ((n >>> 16) % 5),
-    ice: c.ice + ((n >>> 20) % 5),
+    metal:
+      c.metal +
+      ((n >>> 16) % 5) +
+      (richness === 1 ? 14 : richness === 3 ? 8 : 0),
+    ice: c.ice + ((n >>> 20) % 5) + (richness === 2 ? 14 : 0),
     pressure: c.pressure ? c.pressure + ((n >>> 24) % 6) : 0,
-    duration: 120 + Math.floor(gravity / 5) * 5,
+    duration:
+      120 +
+      Math.floor(gravity / 5) * 5 +
+      (richness === 3 ? 180 : richness === 5 ? -70 : 0),
   };
 }
 
@@ -211,13 +251,25 @@ export function landscape(seed: number, id: number, level: number) {
     description: level ? c.outcomes[level - 1] : c.goal,
   };
 }
-export function distance(from: number, id: number) {
-  const a = stars[system(from)],
-    b = stars[system(id)];
+export function distance(from: number, id: number, seed = 0) {
+  const a = starAt(system(from), seed),
+    b = starAt(system(id), seed);
+  if (sectorOf(from) !== sectorOf(id)) {
+    const x = sectorPoint(seed, sectorOf(from)),
+      y = sectorPoint(seed, sectorOf(id));
+    return (
+      Math.round(
+        10 *
+          Math.hypot(x.x - y.x + (a.x - b.x) / 5, x.y - y.y + (a.y - b.y) / 10),
+      ) / 10
+    );
+  }
   return Math.round(Math.hypot((a.x - b.x) * 2, a.y - b.y)) / 10;
 }
-export function travel(from: number, id: number) {
-  return system(from) === system(id) ? 45 : Math.round(distance(from, id) * 30);
+export function travel(from: number, id: number, seed = 0) {
+  return system(from) === system(id)
+    ? 45
+    : Math.round(distance(from, id, seed) * 30);
 }
 export function colony(n: Network | undefined, id: number) {
   const s = n?.sites[id];
@@ -280,13 +332,26 @@ export function starIssue(f: Frontier, a: StarAction) {
   if (a.star === "download")
     return returns(n).ready ? "" : "No research ready.";
   if (!validId(a.id)) return "Invalid world.";
+  if (a.star === "probe") {
+    if (known(n, a.id)) return "System already charted.";
+    if (probeFor(n, a.id)) return "Probe already en route.";
+    if (n.atlas?.probes.length === 2) return "Both probe channels are busy.";
+    return deficit(f.outer, probeCost);
+  }
+  if (!known(n, a.id)) return "Survey this system first.";
+  if (a.star === "pin")
+    return n.atlas?.pins.length === 3 && !n.atlas.pins.includes(a.id)
+      ? "Unpin a world to make room."
+      : "";
   if (a.star === "civic") return civicIssue(n, a);
   if (a.star === "launch") {
     if (n.sites[a.id]) return "Destination already assigned.";
     if (!yards(n).includes(a.from) || !Object.hasOwn(kits, a.kit))
       return "Invalid launch plan.";
     if (
-      flights(n).some((v) => v.from === a.from && v.left > travel(v.from, v.id))
+      flights(n).some(
+        (v) => v.from === a.from && v.left > travel(v.from, v.id, n.seed),
+      )
     )
       return "Shipyard occupied.";
     return deficit(stock(f, a.from)!, ship);
@@ -306,6 +371,21 @@ export function starOrder(p: Program, a: StarAction) {
   if (!f) return "Settle Callisto first.";
   const error = starIssue(f, a);
   if (error) return error;
+  if (a.star === "probe" || a.star === "pin") {
+    const n = f.stars!,
+      g = (n.atlas ??= atlas(true));
+    if (a.star === "pin") {
+      if (g.pins.includes(a.id)) g.pins = g.pins.filter((i) => i !== a.id);
+      else g.pins.push(a.id);
+    } else {
+      f.outer!.metal -= probeCost.metal;
+      f.outer!.ice -= probeCost.ice;
+      while (n.sites.length <= a.id)
+        n.sites.push(...Array(sectorSize).fill(null));
+      g.probes.push({ id: a.id - (a.id % 3), left: probeTime(a.id) });
+    }
+    return "";
+  }
   if (a.star === "civic") {
     changeSociety(f.stars!, a);
     return "";
@@ -332,13 +412,14 @@ export function starOrder(p: Program, a: StarAction) {
         flight: {
           from: a.from,
           kit: a.kit,
-          left: buildTime + travel(a.from, a.id),
+          left: buildTime + travel(a.from, a.id, f.stars!.seed),
         },
       };
     } else if (a.star === "project") {
       colony(f.stars, a.id)!.work = project(f.stars!, a.id)!.seconds;
     } else if (a.id === home) {
       f.stars = {
+        atlas: atlas(),
         seed: Math.floor(Math.random() * 4294967296),
         sites: Array(worldCount).fill(null),
       };
@@ -350,14 +431,17 @@ export function starOrder(p: Program, a: StarAction) {
 // Integrate only the interval after arrival. Split research at project completion.
 export function advanceStars(n: Network | undefined, seconds: number) {
   if (!n || !Number.isFinite(seconds) || seconds <= 0) return;
-  const kinds = n.sites.map((s, id) => (s ? planet(n.seed, id).kind : ""));
+  advanceProbes(n, seconds);
   let elapsed = n.elapsed ?? 0;
+  // Most live frames only need production. Resolve climates once per catch-up.
+  let kinds: string[] | undefined;
   while (seconds > 0) {
     const dt = Math.min(cycleSeconds - elapsed, seconds);
     advanceInterval(n, dt);
     elapsed += dt;
     seconds -= dt;
     if (elapsed >= cycleSeconds) {
+      kinds ??= n.sites.map((s, id) => (s ? planet(n.seed, id).kind : ""));
       season(n, kinds, storage);
       elapsed = 0;
     }
@@ -390,7 +474,12 @@ function advanceInterval(n: Network, seconds: number) {
     }
     const b = s.base;
     function produce(interval: number) {
-      if (!interval) return;
+      // Full stores can still trade and grow on the seasonal clock.
+      if (
+        !interval ||
+        (b.metal === storage && b.ice === storage && b.data === archive)
+      )
+        return;
       const c = landscape(seed, id, b.level);
       b.metal = Math.min(
         storage,
@@ -423,7 +512,10 @@ export function validNetwork(n: Network) {
     n.seed < 0 ||
     n.seed >= 4294967296 ||
     !Array.isArray(n.sites) ||
-    n.sites.length !== worldCount
+    !n.sites.length ||
+    n.sites.length > limit ||
+    n.sites.length % sectorSize !== 0 ||
+    !validAtlas(n)
   )
     return false;
   const building = new Set<number>();
@@ -451,15 +543,15 @@ export function validNetwork(n: Network) {
       const v = s.flight;
       if (
         !v ||
-        !(v.from === home || validId(v.from)) ||
+        !(v.from === home || (validId(v.from) && v.from < n.sites.length)) ||
         typeof v.kit !== "string" ||
         !Object.hasOwn(kits, v.kit) ||
         !Number.isFinite(v.left) ||
         v.left <= 0 ||
-        v.left > travel(v.from, id) + buildTime
+        v.left > travel(v.from, id, n.seed) + buildTime
       )
         return false;
-      if (v.left > travel(v.from, id)) {
+      if (v.left > travel(v.from, id, n.seed)) {
         if (building.has(v.from)) return false;
         building.add(v.from);
       }

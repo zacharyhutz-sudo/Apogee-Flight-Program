@@ -1,6 +1,6 @@
 # Apogee Flight Program
 
-See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Phase 12](#expeditions) for fleet controls.
+See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Galaxy exploration](#galaxy-exploration--phase-18) for the latest update.
 
 ## Expeditions
 
@@ -28,11 +28,11 @@ Build the foundry and ice works in either order. Add the garden habitat and brin
 
 After the six settlers reach Callisto, open Expeditions → Stars. Build the orbital shipyard with 100 metal and 60 ice. The star map stays with your save.
 
-1. Select a star, then compare its three planets. Look at gravity, local yields and the surface project before choosing where to land.
+1. Select a surveyed star, then compare its three planets. Look at gravity, local yields and the surface project before choosing where to land.
 2. Choose a shipyard and cargo. Foundry ships land with 80 metal and 30 ice. Reservoir ships reverse that mix. Either ship costs the origin 120 metal and 90 ice.
 3. Each yard assembles one ship at a time for 60 seconds. Ships then fly independently and land automatically. Track them in Fleet or Stars → Network.
 4. Spend local supplies on two habitat or climate projects, or build another orbital yard to shorten future journeys. A planet holds 180 of each material. Colonies produce while you are away.
-5. Open Network to revisit colonies and collect research. Each colony holds 96 RD. Try settling all 15 worlds.
+5. Open Network to revisit colonies and collect research. Each colony holds 96 RD.
 
 ## Colony management · Phase 17
 
@@ -42,6 +42,15 @@ Open Expeditions → Stars → Network, select an inhabited world and choose Man
 - **Focus** lets you favor farming, industry, research or restoration. Industry and research lower stability. Below 40%, harvests halve. Food shortages or low stability suspend growth and production bonuses. Residents stay in place. Use Restoration to repair the ecosystem and Farming to rebuild food stocks.
 - **Trade** sends up to eight food or 20 metal or ice each harvest. One recurring export route per colony can supply any other settled extrasolar world. Food shipments leave 20 after local meals. Material shipments leave 30. Full destinations wait for space. Stop an existing route to redirect exports.
 - **Network** lists struggling settlements first. A down arrow marks a local food deficit before imports. Select a world for details. Every four residents beyond the founding twelve add 1 RD/h while the colony has food and enough stability.
+
+## Galaxy exploration · Phase 18
+
+After building the Callisto shipyard, open **Expeditions → Stars → Galaxy**. Each save has 12 sectors, 60 extrasolar systems and 180 worlds. The five familiar stars around Sol stay in place. Your save determines the outer systems, their locations and the planets you find. A new chart starts with Luma surveyed. Existing charts keep all five original surveys and every colony, voyage and trade route.
+
+1. Choose a sector and a star marked **?**. Read its temperature and water signals. Send a probe from Callisto for 15 metal and 12 ice. Two probes can fly at once. Surveys finish in 45 seconds to 3½ minutes, including while away. Return to Galaxy for recent charts.
+2. Select one of the three newly surveyed planets. Open **Surface** to inspect the ridge, landing basin and eastern shelf. The settlement grows with its population and greenhouses. Weather reflects the environment visually.
+3. Use **Pin world** and **Compare** to put up to three candidates side by side. Compare travel from the nearest other yard, total local construction costs and production before and after development. Food is per two-minute season. Research is per hour. Ship costs, resource gathering time and colony bonuses are separate.
+4. Pick a destination and send a generation ship. A nearby prairie can feed a growing settlement early. A distant storm belt takes more metal and time to develop but pays extra metal and research. Basalt worlds require sealed habitats even after both projects.
 
 ## Historical version 0.2 guide
 
