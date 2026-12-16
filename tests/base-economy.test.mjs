@@ -131,3 +131,20 @@ test("any contract can stage a custom VAB blueprint and survive save validation"
   assert.equal(restored.program.sortie, "hop");
   assert.equal(restored.program.contractVehicle?.name, p.blueprints[0].name);
 });
+
+import {prepare,payLaunch,settle} from "../src/program/program.ts";
+test("tutorial funds a staged Hop and a repeat cannot earn the fuel bonus twice",()=>{
+  const p=fresh().program;
+  const f=prepare(p,"sounding");
+  assert.equal(payLaunch(p),"");
+  f.maxAlt=16000;settle(p,f);
+  assert.equal(f.completion.grant,150);
+  assert.equal(place(p,"foundry",3,1),"");
+  assert.equal(inspectContractBlueprint(p,"hop",p.blueprints[0].id).error,"");
+  assert.match(inspectContractBlueprint(p,"hop",p.blueprints[1].id).error,/two stages/);
+  p.contractCooldowns.sounding=0;
+  const repeat=prepare(p,"sounding");
+  assert.equal(payLaunch(p),"");
+  repeat.maxAlt=16000;settle(p,repeat);
+  assert.equal(p.propellant,350);
+});

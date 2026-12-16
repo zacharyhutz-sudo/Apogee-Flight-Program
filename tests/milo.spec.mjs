@@ -65,7 +65,7 @@ test("Milo guides a new program through a paid flight, reload and a single found
   await button(page, "Got it").click();
   const data = await saved(page);
   expect(data.program.credits).toBe(700);
-  expect(data.program.propellant).toBe(350);
+  expect(data.program.propellant).toBe(500);
   expect(data.program.completed.sounding).toBe(1);
   expect(data.program.buildings.filter(b => b.kind === "foundry")).toHaveLength(2);
   expect(data.tutorial.status).toBe("complete");

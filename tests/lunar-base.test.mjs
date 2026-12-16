@@ -139,3 +139,44 @@ test("displayed rates respect power recovery, storage and ice supply",()=>{
   c.waterIce=0;
   assert.equal(lunarProduction(c).propellant.hourly,0);
 });
+
+import {dispatchRover,roverCache} from "../src/program/lunar.ts";
+test("rover kits sustain the starter route in 62 minutes with ordinary mining",()=>{
+  const s=fresh(), c=s.program.lunar;
+  unlockLunarColony(c);
+  assert.ok(dispatchRover(c,"hub"));
+  assert.equal(buildOrUpgradeLunar(c,"extractor"),"");
+  let minutes=0;
+  for(const kind of ["hub","solar","habitat","isru","refuel"]){
+    const kit=roverCache(c,kind);
+    assert.equal(dispatchRover(c,kind),"");
+    assert.ok(dispatchRover(c,kind));
+    const original=lunarUpgradePreview(c,kind).cost;
+    tickLunarColony(c,kit.minutes*60-1);
+    assert.deepEqual(lunarUpgradePreview(c,kind).cost,original);
+    s.program.lastRealTimestampMs=1000;
+    const offline=applyOfflineProgress(validate(s).program,2000).state.lunar;
+    tickLunarColony(c,1);
+    assert.deepEqual(offline.rover,c.rover);
+    assert.equal(c.rover.left,0);
+    collectAllLunar(c);
+    assert.equal(buildOrUpgradeLunar(c,kind),"");
+    assert.ok(dispatchRover(c,kind));
+    minutes+=kit.minutes;
+    assert.ok(lunarPowerBalance(c).net>=0);
+  }
+  assert.equal(minutes,62);
+  assert.equal(lunarLaunchIssue(c),"");
+  assert.ok(c.propellant>=20);
+});
+test("building early retires a rover kit and invalid timers cannot be loaded",()=>{
+  const s=fresh(),c=s.program.lunar;
+  unlockLunarColony(c);buildOrUpgradeLunar(c,"extractor");
+  dispatchRover(c,"hub");
+  c.exoticOre=200;c.waterIce=200;
+  const invalid=structuredClone(s);invalid.program.lunar.rover.left=-1;
+  assert.throws(()=>validate(invalid));
+  assert.equal(buildOrUpgradeLunar(c,"hub"),"");
+  assert.equal(c.exoticOre,20);
+  assert.equal(c.rover,undefined);
+});

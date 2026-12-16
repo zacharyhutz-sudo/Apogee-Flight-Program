@@ -9,7 +9,7 @@ import {
   House, Users, PackageCheck, Building2, Droplets, Flame, FlaskConical, Gem, List, Move, Rocket, Sun, TriangleAlert, X, Zap,
 } from "lucide-react";
 import {
-  LUNAR_FACILITIES, LUNAR_KINDS, LUNAR_SIZE, freeLunarPlot, lunarCanStandby, lunarCaps, lunarDraw,
+  roverCache, LUNAR_FACILITIES, LUNAR_KINDS, LUNAR_SIZE, freeLunarPlot, lunarCanStandby, lunarCaps, lunarDraw,
   lunarLaunchIssue, lunarLevel, lunarNeedsSurvey, lunarPlacement, lunarPowerBalance, lunarRecoveryLoad,
   lunarProduction, lunarBenefit, lunarSuggestion, lunarStandbyIssue, lunarUpgradePreview, sameLunarTile,
   type LunarKind, type LunarTile,
@@ -124,6 +124,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
   const placingCost = placement && !placement.from && lunarUpgradePreview(c,placement.kind).cost;
   const current = selected && LUNAR_FACILITIES[selected];
   const preview = selected ? lunarUpgradePreview(c, selected) : undefined;
+  const kit=selected && roverCache(c,selected);
   const recoveryAction = recovery && <button className="secondary" onClick={() => toggleStandby(recovery.kind, true)}>
     Pause {LUNAR_FACILITIES[recovery.kind].shortName === "Moon Pad" ? "pad" : LUNAR_FACILITIES[recovery.kind].shortName}
     {" · "}{signed(-lunarDraw(recovery))} power
@@ -204,6 +205,18 @@ export function LunarSite({ mission: m, bases, onBase }: {
         {preview.cost && <p>{preview.cost.ore} Ore + {preview.cost.ice} Ice · Grid {signed(preview.grid)} → {signed(preview.projected)}
           {preview.standby && " · Builds on standby"}</p>}
         {preview.issues.length > 0 && <p className="moon-blocker">{preview.issues.join(" · ")}</p>}
+        {selected && kit && preview.cost && <div className="rover-cache">
+          <strong>{kit.name} · {kit.ore} ore + {kit.ice} ice</strong>
+          {!c.rover ? <>
+            <p>Free rover trip. Applies only to this build. You pay {preview.cost.ore-kit.ore} ore + {preview.cost.ice-kit.ice} ice on return.</p>
+            <button onClick={()=>setMessage(m.sendRover(selected))}>Send rover · {kit.minutes} min</button>
+          </> : c.rover.kind!==selected ? <p>Rover assigned to {LUNAR_FACILITIES[c.rover.kind].shortName}.</p> :
+            c.rover.left>0 ? <>
+              <progress aria-label="Rover trip" value={kit.minutes*60-c.rover.left} max={kit.minutes*60}/>
+              <p>Returns in {Math.floor(c.rover.left/60)}m {Math.ceil(c.rover.left%60)}s · Building now skips delivery.</p>
+            </> : <p>Cargo applied to price above. Collect mined supplies if needed.</p>}
+          {(oreReady>0 || iceReady>0)&&<button onClick={()=>collect("all")}>Collect mined supplies</button>}
+        </div>}
         {installed?.standby && <p>Power on · Grid {signed(power.net)} → {signed(power.net + lunarDraw(installed))}</p>}
         <div className="moon-actions">
           {collectLabel[selected] && <button className="secondary" onClick={() => collect(selected)}>Collect {collectLabel[selected]}</button>}
@@ -226,7 +239,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
       {!message && !selected && !placement && !grid && !survey && power.net >= 0 && suggestion &&
         <button className="lunar-tip" aria-label="View recommended facility" onClick={()=>inspect(suggestion[0])}>
           <span>Next · {LUNAR_FACILITIES[suggestion[0]].shortName}</span>
-          <small>{suggestion[1]}</small>
+          <small>{!c.rover&&roverCache(c,suggestion[0])?"Send a rover for construction supplies":suggestion[1]}</small>
         </button>}
       {message && <div key={receipt} className="moon-feedback" role="status">{message}
         <button aria-label="Dismiss message" onClick={() => setMessage("")}><X size={14}/></button>
@@ -253,7 +266,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
       title={modal === "inspect" ? "Installed facilities" : "Lunar facilities"} close={() => setModal(null)}>
       {modal==="facilities" && suggestion && <button className="moon-next" aria-label="Inspect suggested facility" onClick={()=>{setPlacement(undefined);inspect(suggestion[0])}}>
         <strong>Next · {LUNAR_FACILITIES[suggestion[0]].shortName}</strong>
-        <span>{suggestion[1]}</span>
+        <span>{!c.rover&&roverCache(c,suggestion[0])?"Send a rover for construction supplies":suggestion[1]}</span>
       </button>}
       <ul className="moon-facility-list">{LUNAR_KINDS.filter(kind => modal === "facilities" || lunarLevel(c, kind)).map(kind => {
         const def = LUNAR_FACILITIES[kind], Icon = icons[kind];

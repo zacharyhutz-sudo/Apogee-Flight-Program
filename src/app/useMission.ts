@@ -37,7 +37,7 @@ import {
   type Sortie,
 } from "../program/program";
 import type { RocketBlueprint } from "../program/workshop";
-import { buildOrUpgradeLunar, collectLunar, collectAllLunar, lunarLaunchIssue, moveLunar, setLunarStandby, type LunarKind, type LunarTile } from "../program/lunar";
+import { dispatchRover, buildOrUpgradeLunar, collectLunar, collectAllLunar, lunarLaunchIssue, moveLunar, setLunarStandby, type LunarKind, type LunarTile } from "../program/lunar";
 import { useEffect, useRef, useState } from "react";
 import {
   STEP,
@@ -606,9 +606,18 @@ export function useMission() {
     return issue;
   }
 
+  function toggleSandbox() {
+    if (!ready.current) return;
+    const p = mission.current.program;
+    p.sandbox = !p.sandbox;
+    save();
+    refresh();
+  }
+
   function useShard(action: StoreResource | { x: number; y: number }) {
     if (!ready.current) return "Save is still loading.";
     const program = mission.current.program;
+    if (!program.sandbox) return "Enable sandbox in Store first.";
     const message = typeof action === "string"
       ? exchangeNovaShard(program, action)
       : boostFacility(program, action);
@@ -659,6 +668,12 @@ export function useMission() {
     return res.text;
   }
 
+  function sendRover(kind:LunarKind) {
+    if(!ready.current)return "Save is still loading.";
+    const issue=dispatchRover(mission.current.program.lunar,kind);
+    if(!issue){save();refresh();}
+    return issue;
+  }
   function upgradeLunarFacility(kind: LunarKind, tile?: LunarTile, expectedLevel?: number) {
     if (!ready.current) return "Save is still loading.";
     const err = buildOrUpgradeLunar(mission.current.program.lunar, kind, tile, expectedLevel);
@@ -1046,12 +1061,12 @@ export function useMission() {
     separate,
     newSortie,
     editSite,
-    useShard,
+    useShard, toggleSandbox,
     improveTerrain,
     openLunar,
     runExpedition,
     collectLunarFacility,
-    upgradeLunarFacility,
+    upgradeLunarFacility, sendRover,
     editLunarFacility,
     resumeMoonFlight,
     launchFromMoon,

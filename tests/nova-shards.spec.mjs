@@ -12,14 +12,15 @@ test("store exchanges survive a reload and each shard removes ten minutes", asyn
   await page.route("https://fonts.googleapis.com/**", route => route.abort());
   const button = name => page.getByRole("button", { name, exact: true });
   await page.goto("./");
-  await expect(page.getByLabel("Nova Shards: unlimited")).toHaveText("∞Shards");
+  await expect(page.getByLabel("Sandbox off")).toHaveText("0Shards");
   await button("More").click();
   await button("Store").click();
+  await button("Enable sandbox").click();
   for (let i = 0; i < 5; i++) await button("Exchange 1 Nova Shard for 1000 credits").click();
   await button("Exchange 1 Nova Shard for 1000 propellant").click();
   await page.reload();
-  await expect(page.locator(".credits strong")).toHaveText("5,300");
-  await expect(page.locator(".propellant strong")).toHaveText("1,350");
+  await expect(page.locator(".credits strong")).toHaveText("5,850");
+  await expect(page.locator(".propellant strong")).toHaveText("1,600");
   await button("Build").click();
   await button("Inspect Mission Control").click();
   await page.getByRole("button", {name: /^Upgrade ·/}).click();

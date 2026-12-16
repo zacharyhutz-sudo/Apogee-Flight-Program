@@ -499,6 +499,7 @@ export interface EconomyState {
   clearedTiles?: string[];
   /** Wall-clock epoch ms when each contract becomes available again. */
   contractCooldowns?: Partial<Record<Job, number>>;
+  sandbox?: boolean;
   lunar: LunarColony;
   frontier?: Frontier;
 }
@@ -1820,6 +1821,8 @@ export function inspectContractBlueprint(
   } else if (!analysis.canLaunchWithLimits) {
     error = analysis.warnings.find((w) => w.severity === "error")?.message
       ?? "Vehicle failed pre-launch checks.";
+  } else if (job === "hop" && analysis.stageCount < 2) {
+    error = "Booster separation requires two stages. Choose Pioneer Orbital or add an upper stage.";
   } else if (analysis.stageCount > 2) {
     error = "Flight supports up to two flight stages.";
   } else if (!analysis.stages[0]?.fuelTonnes) {
@@ -2190,6 +2193,12 @@ export function contractConditionMet(p: Program, f: Flight): boolean {
   return tasks.length > 0 && tasks.every(task => task.done);
 }
 
+export function fuelGrant(p: Program, job: Sortie) {
+  if (job !== "sounding" && job !== "hop" && job !== "recovery") return 0;
+  if (p.completed[job]) return 0;
+  return job === "sounding" ? 150 : 440;
+}
+
 export function settle(p: Program, f: Flight): string {
   if (f.body === "moon" && f.status === "landed" && !p.lunar.unlocked) {
     unlockLunarColony(p.lunar);
@@ -2202,6 +2211,8 @@ export function settle(p: Program, f: Flight): string {
   const booked = p.award;
   if (!booked) return "";
   const caps = getStorageCaps(p);
+  const grant = Math.min(fuelGrant(p, job), Math.max(0, caps.propellant - p.propellant));
+  p.propellant += grant;
   const totalCredits = booked.credits + booked.milestoneBonus;
   const prevCredits = p.credits;
   p.credits = Math.max(p.credits, Math.min(p.credits + totalCredits, caps.credits));
@@ -2210,7 +2221,7 @@ export function settle(p: Program, f: Flight): string {
   const gainedC = p.credits - prevCredits;
   f.completion = {
     name: job === "rotating" ? p.activeRotating?.name ?? "Rotating contract" : CONTRACTS[job].name,
-    credits: gainedC, research: booked.research,
+    credits: gainedC, research: booked.research, ...(grant ? { grant } : {}),
   };
   const capNote = gainedC < totalCredits ? " (capped)" : "";
   if (job === "rotating") {

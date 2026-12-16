@@ -18,7 +18,7 @@ import {
   type Kind,
   type Program,
 } from "../program/program.ts";
-import { berths, colonyTier, lunarPosts, initialLunarColony, LUNAR_FACILITIES, normalizeLunarPlots } from "../program/lunar.ts";
+import { validRover, berths, colonyTier, lunarPosts, initialLunarColony, LUNAR_FACILITIES, normalizeLunarPlots } from "../program/lunar.ts";
 import { starterBlueprints } from "../program/workshop.ts";
 import {
   R,
@@ -387,6 +387,8 @@ export function validate(raw: unknown): Snapshot {
     new Set(lunar.buildings.map(b => b.kind)).size !== lunar.buildings.length
   ) return invalid();
   if (program.frontier !== undefined && (!lunar.unlocked || !validFrontier(program.frontier))) return invalid();
+  if (!validRover(lunar)) return invalid();
+  if (program.sandbox !== true) delete program.sandbox;
   normalizeLunarPlots(lunar);
   // A stale posting should never block recovery of the rest of a program.
   const posts = new Set<string>();
@@ -400,6 +402,7 @@ export function validate(raw: unknown): Snapshot {
   program.warpAlert = "";
   if (f.launchOrigin !== "moon" && f.launchOrigin !== "earth") delete f.launchOrigin;
   const result = f.completion;
+  if (result && typeof result==="object" && !num(result.grant,0,440)) delete result.grant;
   if (!program.rewarded || !program.paid || !result || typeof result.name !== "string" ||
       !Number.isFinite(result.credits) || result.credits < 0 ||
       !Number.isFinite(result.research) || result.research < 0) delete f.completion;

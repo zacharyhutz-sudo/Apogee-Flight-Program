@@ -101,7 +101,7 @@ test("Milo reads the sponsored flight, explains AP/PE in launch view, payout and
   assert.equal(place(s.program, "foundry", plot.x, plot.y), "");
   const p = validate(s).program;
   assert.equal(countBuilt(p, "foundry"), 2);
-  assert.deepEqual([p.credits, p.propellant, p.research, p.completed.sounding], [700, 350, 5, 1]);
+  assert.deepEqual([p.credits, p.propellant, p.research, p.completed.sounding], [700, 500, 5, 1]);
   s.flight.status = "lost";
   assert.equal(flightPrompt(s, false).target, "base");
   s.tutorial.status = "off";

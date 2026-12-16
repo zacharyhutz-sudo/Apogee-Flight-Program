@@ -54,7 +54,7 @@ import {
   clearingQuote,
   costShortfall,
   contractCooldownRemainingMs,
-  contractVehicle,
+  contractVehicle, fuelGrant, inspectContractBlueprint,
   ensureCrew,
   ensureRotatingBoard,
   hasRotatingContracts,
@@ -383,7 +383,7 @@ export function LaunchSite({
         : "First stop: open Contracts. I’ll show you how missions, payouts, and free simulations work."}</MiloGuide>;
     if (buildingLesson && hasTwoFoundries)
       return <MiloGuide actions={<button className="primary" onClick={finishTour}>Got it</button>}>
-        Two foundries on the range! Tap gold and teal badges to bank resources. Upgrade Mission Control for Tier 2 contracts.
+        Two foundries on the range! Try Kármán Line Hop with Pioneer Orbital. Separate the booster after burnout. Upgrade the Credit Bank before Mission Control.
       </MiloGuide>;
     if (buildingLesson)
       return <MiloGuide actions={<button onClick={() => {
@@ -502,8 +502,8 @@ export function LaunchSite({
                 <i style={{ width: propPct + "%" }} />
               </span>
             </span>
-            <span className="res-pill nova" title="Nova Shards · Unlimited" aria-label="Nova Shards: unlimited">
-              <span className="res-row"><RangeIcon name="gem" /><strong>∞</strong><small>Shards</small></span>
+            <span className="res-pill nova" title="Sandbox tools" aria-label={p.sandbox?"Nova Shards: unlimited":"Sandbox off"}>
+              <span className="res-row"><RangeIcon name="gem" /><strong>{p.sandbox?"∞":"0"}</strong><small>Shards</small></span>
             </span>
             <span className="res-pill research" title={`Research data: ${p.research.toLocaleString("en-US")}`}>
               <span className="res-row">
@@ -651,7 +651,7 @@ export function LaunchSite({
                   </>
                 )}
                 <div className="inspect-actions">
-                  {activeUpgradeRemMs > 0 && selected && (
+                  {p.sandbox && activeUpgradeRemMs > 0 && selected && (
                     <button className="nova-boost" disabled={buttonsDisabled}
                       title={`Spend 1 Nova Shard to speed up by ${NOVA_BOOST_MINUTES} minutes`}
                       onClick={() => M(m.useShard(selected))}>
@@ -776,7 +776,10 @@ export function LaunchSite({
         >
           {panel === "store" && (
             <div className="nova-store">
-              <div className="nova-wallet"><Gem /><strong>Nova Shards</strong><b>∞</b></div>
+              <div className="nova-wallet"><Gem /><strong>Sandbox</strong><b>{p.sandbox?"On":"Off"}</b></div>
+              <p>Unlimited resources and upgrade boosts affect this save. Turning them off keeps your progress and balances.</p>
+              <button onClick={()=>{m.toggleSandbox(); M("")}}>{p.sandbox?"Disable sandbox":"Enable sandbox"}</button>
+              {p.sandbox && <>
               <p>Unlimited shards for testing. Each shard buys {NOVA_EXCHANGE_UNITS.toLocaleString("en-US")} units, even above storage capacity.</p>
               {(["credits", "propellant"] as const).map(resource => (
                 <div className="nova-offer" key={resource}>
@@ -787,7 +790,7 @@ export function LaunchSite({
                     onClick={() => M(m.useShard(resource))}><Gem size={15} />1 shard</button>
                 </div>
               ))}
-              {message && <p role="status">{message}</p>}
+              {message && <p role="status">{message}</p>}</>}
             </div>
           )}
           {panel === "board" && (
@@ -949,7 +952,8 @@ export function LaunchSite({
               <div className="contract-list">
                 {visibleJobs.map((job) => {
                   const c = CONTRACTS[job];
-                  const vehicle = contractVehicle(p, job);
+                  const check = job === "sounding" ? null : inspectContractBlueprint(p, job, p.activeBlueprintId);
+                  const vehicle = check?.vehicle ?? contractVehicle(p, job);
                   const q = quote(p, job, vehicle);
                   const mcLv = level(p, "command");
                   const remMs = contractCooldownRemainingMs(p, job, nowMs);
@@ -975,6 +979,9 @@ export function LaunchSite({
                         </span>
                       </header>
                       <p>{c.goal}</p>
+                      {job===suggested && check?.vehicle && <small>{vehicle.name} · {check.error || "Preflight checks passed"}</small>}
+                      {fuelGrant(p,job)>0 && <small>First success · up to +{fuelGrant(p,job)} propellant</small>}
+                      {p.credits - q.hardwareCost + q.credits + q.firstTimeBonus > caps.credits && <small className="lock-note">Payout exceeds bank space. Upgrade the Credit Bank first.</small>}
                       <div className="cost-strip">
                         <span>
                           <Coins size={13} />
@@ -1121,7 +1128,7 @@ export function LaunchSite({
               </section>;
             })}
             <p><strong>{p.research.toLocaleString("en-US")} research data</strong> · Earned from contracts and spent on upgrades.</p>
-            <button onClick={() => showPanel("store")}><Gem /> Nova Shards · Testing store</button>
+            <button onClick={() => showPanel("store")}><Gem /> Sandbox settings</button>
           </div>}
           {panel === "routes" && <Expeditions m={m}/>}
           {panel === "academy" && <Academy/>}

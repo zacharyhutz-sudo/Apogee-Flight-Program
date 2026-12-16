@@ -19,6 +19,7 @@ export function MissionComplete({ flight, choose }: { flight: Flight; choose: (b
       <p>{reward.name}</p>
       <dl><div><dt>Credits</dt><dd>+{reward.credits.toLocaleString("en-US")}</dd></div>
         <div><dt>Research</dt><dd>+{reward.research.toLocaleString("en-US")}</dd></div></dl>
+      {!!reward.grant && <p>First flight bonus · +{Math.floor(reward.grant)} propellant</p>}
       <div className="flight-recap">
         <span>Elapsed<b>{Math.floor(flight.t/60)}m {Math.floor(flight.t%60)}s</b></span>
         {flight.launchOrigin!=="moon" && <span>Peak altitude<b>{(flight.maxAlt/1000).toFixed(1)} km</b></span>}

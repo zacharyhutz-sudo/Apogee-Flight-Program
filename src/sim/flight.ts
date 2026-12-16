@@ -94,7 +94,7 @@ export interface Debris {
 
 export interface Flight {
   launchOrigin?: Body;
-  completion?: { name: string; credits: number; research: number };
+  completion?: { grant?: number; name: string; credits: number; research: number };
   x: number;
   y: number;
   vx: number;

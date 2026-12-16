@@ -212,3 +212,21 @@ test("build a habitat, post a pilot and release them after reloading",async({pag
   await tap("Close dialog");
   await expect(page.getByLabel("Exotic Ore production")).toContainText("+60/h");
 });
+
+test("rover trip stays assigned through reload and discounts the Hub",async({page})=>{
+  await seed(page,s=>{
+    s.view="lunar";const c=s.program.lunar;unlockLunarColony(c);
+    c.buildings.push({kind:"extractor",level:1});c.exoticOre=30;
+  });
+  const tap=name=>page.getByRole("button",{name,exact:true}).click();
+  const open=async()=>{await tap("Build");await tap("Inspect suggested facility")};
+  await open();await tap("Send rover · 8 min");
+  await page.reload();await open();
+  await expect(page.getByLabel("Rover trip")).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+  await page.clock.setFixedTime(new Date(await page.evaluate(()=>Date.now()+490000)));
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText(/Cargo applied/)).toBeVisible();
+  await tap("Collect mined supplies");await tap("Upgrade");
+  await expect(page.locator(".moon-inspector")).toContainText("Lv 2/4");
+});

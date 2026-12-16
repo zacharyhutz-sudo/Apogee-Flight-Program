@@ -92,3 +92,7 @@ button.moon-next {display:grid;width:calc(100% - 20px);margin:10px 10px 0;justif
 @keyframes sun-angle {from{opacity:1}to{opacity:.25}}
 @keyframes banked {0%{transform:translateY(4px);color:#fff}45%{color:var(--mint)}}
 @media(max-width:365px) {.lunar-game .earthrise {left:64%;top:20%}}
+.rover-cache {margin:8px 0;padding:9px 10px;background:#102337;border-left:3px solid var(--teal);border-radius:5px;font-size:14px}
+.rover-cache strong {color:var(--teal)}
+.rover-cache button {width:100%;min-height:44px;margin-top:4px}
+.rover-cache progress {width:100%;accent-color:var(--teal)}

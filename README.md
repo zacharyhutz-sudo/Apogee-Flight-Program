@@ -1,6 +1,22 @@
 # Apogee Flight Program
 
-See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Living worlds](#living-worlds--phase-19) for the latest update.
+See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Starting a program](#starting-a-program--phase-20) for the latest update.
+
+## Starting a program · Phase 20
+
+**Earth.** Fly the sponsored Atmospheric Sounding and build the second Solar Foundry. The first success adds up to 150 propellant. You now have enough for Pioneer Orbital on the Kármán Line Hop. Separate the booster after burnout. A single-stage blueprint cannot complete this contract. The first Hop and Suborbital Recovery each return up to 440 propellant, limited by tank space. Check the selected blueprint and payout warnings in Contracts. Upgrade the Credit Bank before saving for Mission Control II.
+
+**Moon.** Place the extractor, then open the suggested facility under Build. Send the rover for a free construction kit, keep mining and collect before building. The kit discounts only that facility's next construction cost. Building before it arrives skips the discount. Trips run offline and only one can be active. Existing colonies can use the remaining kits.
+
+| Build | Trip | Cost after delivery |
+|---|---:|---:|
+| Colony Hub II | 8 min | 35 ore + 65 ice |
+| Solar Array II | 10 min | 8 ore + 10 ice |
+| Crew Habitat I | 12 min | 10 ore + 15 ice |
+| Propellant Plant I | 14 min | 12 ore + 16 ice |
+| Moon Pad I | 18 min | 15 ore |
+
+**Sandbox.** Choose More → Store → Enable sandbox for unlimited Nova Shards and upgrade boosts. This setting starts off and applies to the current save. Disabling it retains existing balances and upgrades.
 
 ## Expeditions
 

@@ -177,6 +177,7 @@ export function lunarCanStandby(kind: LunarKind) {
 }
 
 export interface LunarColony {
+  rover?: { kind: LunarKind; left: number };
   unlocked: boolean;
   /** Separate Lunar economy resources (independent from Earth!). */
   exoticOre: number;
@@ -299,6 +300,7 @@ export function lunarLaunchIssue(c: LunarColony) {
 
 export function tickLunarColony(c: LunarColony, dtSec: number, crew?: CrewState): string {
   if (!c.unlocked || !Number.isFinite(dtSec) || dtSec <= 0) return "";
+  if (c.rover) c.rover.left = Math.max(0, c.rover.left - dtSec);
   const deficit = lunarPowerBalance(c).net < 0;
   c.powerAlert = deficit ? "Lunar outpost power deficit." : "";
   const output = lunarProduction(c, crew);
@@ -322,11 +324,44 @@ export function tickLunarColony(c: LunarColony, dtSec: number, crew?: CrewState)
   return c.powerAlert;
 }
 
+// Starter cargo is tied to one construction level. It never enters the wallet.
+const caches: Partial<Record<LunarKind, {level:number; name:string; minutes:number; ore:number; ice:number}>> = {
+  hub: {level:1,name:"Survey ridge",minutes:8,ore:145,ice:75},
+  solar: {level:1,name:"Array crates",minutes:10,ore:112,ice:50},
+  habitat: {level:0,name:"Habitat modules",minutes:12,ore:90,ice:45},
+  isru: {level:0,name:"Refinery parts",minutes:14,ore:78,ice:44},
+  refuel: {level:0,name:"Pad components",minutes:18,ore:95,ice:80},
+};
+
+export function roverCache(c:LunarColony, kind:LunarKind) {
+  const kit=caches[kind];
+  if (!kit || !c.unlocked || !lunarLevel(c,"extractor") || lunarLevel(c,kind)!==kit.level) return;
+  if (kind!=="hub" && lunarLevel(c,"hub")<2) return;
+  if (kind!=="hub" && kind!=="solar" && lunarLevel(c,"solar")<2) return;
+  return kit;
+}
+
+export function dispatchRover(c:LunarColony,kind:LunarKind) {
+  const kit=roverCache(c,kind);
+  if (!kit || c.rover) return "Rover unavailable.";
+  c.rover={kind,left:kit.minutes*60};
+  return "";
+}
+
+export function validRover(c:LunarColony) {
+  if(c.rover===undefined)return true;
+  if(!c.rover || !Object.hasOwn(caches,c.rover.kind))return false;
+  const kit=roverCache(c,c.rover.kind);
+  return !!kit && Number.isFinite(c.rover.left) && c.rover.left>=0 && c.rover.left<=kit.minutes*60;
+}
+
 export function lunarUpgradePreview(c: LunarColony, kind: LunarKind) {
   const existing = c.buildings.find(b => b.kind === kind);
   const level = existing?.level ?? 0;
   const def = LUNAR_FACILITIES[kind];
-  const cost = def.costs[level];
+  const price = def.costs[level];
+  const kit=c.rover?.kind===kind && c.rover.left===0 ? roverCache(c,kind) : undefined;
+  const cost = kit && price ? {ore:price.ore-kit.ore,ice:price.ice-kit.ice} : price;
   const grid = lunarPowerBalance(c).net;
   const projected = cost
     ? grid + (existing?.standby ? 0 : def.powerDelta[level] - (existing ? lunarDraw(existing) : 0))
@@ -360,6 +395,7 @@ export function buildOrUpgradeLunar(c: LunarColony, kind: LunarKind, tile?: Luna
   const existing = c.buildings.find(b => b.kind === kind);
   const plot = tile ?? freeLunarPlot(c, kind);
   if (!existing && (!plot || lunarPlacement(c, kind, plot))) return "Choose a clear, empty tile.";
+  if(c.rover?.kind===kind) delete c.rover;
   c.exoticOre -= cost.ore;
   c.waterIce -= cost.ice;
   if (existing) existing.level++;
@@ -458,6 +494,7 @@ export function lunarSuggestion(c: LunarColony): [LunarKind, string] | undefined
   const recovery = lunarRecoveryLoad(c);
   if (net < 0 && recovery) return [recovery.kind,"Use standby to restore power."];
   if (!level("extractor") && lunarNeedsSurvey(c)) return ["hub","Collect survey samples to fund your extractor."];
+  if (c.rover) return [c.rover.kind,c.rover.left>0?"Rover returns in "+Math.ceil(c.rover.left/60)+" min":"Rover cargo applied · Check construction"];
   if (!level("extractor")) return ["extractor","Start mining ore and water ice."];
   if (!level("habitat") && level("hub") >= 2 && level("solar") >= 2 && net >= 6)
     return ["habitat","Build crew quarters to start a settlement."];

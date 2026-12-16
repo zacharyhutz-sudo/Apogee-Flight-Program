@@ -98,7 +98,8 @@ test("crewed flight locks pilot until safe landing, awards XP, and strands on cr
   assert.equal(contractCooldownRemainingMs(restored.program, "sounding", cooldown), 0);
   restored.program.contractCooldowns.sounding = Date.now() - 1;
   restored.program.collectors.propellant = 350;
-  assert.equal(collectFromBuilding(restored.program, "refinery").collected, 350);
+  assert.equal(collectFromBuilding(restored.program, "refinery").collected, 290);
+  assert.equal(restored.program.collectors.propellant, 60);
   const staged2 = prepareContractBlueprint(restored.program, "sounding", bp.id, starter.id);
   assert.equal(staged2.error, "");
   assert.equal(payLaunch(restored.program), "");
