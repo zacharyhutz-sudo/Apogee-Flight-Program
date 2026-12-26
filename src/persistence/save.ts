@@ -1,3 +1,4 @@
+import { recordCampaign, validCampaign } from "../program/campaign.ts";
 import { validFrontier } from "../program/expeditions.ts";
 import { moonDuty } from "../program/pilots.ts";
 
@@ -387,7 +388,15 @@ export function validate(raw: unknown): Snapshot {
     new Set(lunar.buildings.map(b => b.kind)).size !== lunar.buildings.length
   ) return invalid();
   if (program.frontier !== undefined && (!lunar.unlocked || !validFrontier(program.frontier))) return invalid();
-  if (!validRover(lunar)) return invalid();
+  if (!validRover(lunar) || !validCampaign(program.campaign)) return invalid();
+  if (!program.campaign) {
+    for (const blueprint of starterBlueprints().slice(2)) {
+      if (program.blueprints.length < 16 && !program.blueprints.some(b=>b.id===blueprint.id || b.name===blueprint.name)) {
+        program.blueprints.push(blueprint);
+      }
+    }
+  }
+  recordCampaign(program);
   if (program.sandbox !== true) delete program.sandbox;
   normalizeLunarPlots(lunar);
   // A stale posting should never block recovery of the rest of a program.

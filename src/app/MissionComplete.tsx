@@ -3,7 +3,7 @@ import {Patch} from "./Patch";
 import {speed} from "../sim/flight";
 import type { Flight } from "../sim/flight";
 
-export function MissionComplete({ flight, choose }: { flight: Flight; choose: (base: boolean) => void }) {
+export function MissionComplete({ flight, choose, landing }: { landing:boolean; flight: Flight; choose: (base: boolean) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -16,16 +16,16 @@ export function MissionComplete({ flight, choose }: { flight: Flight; choose: (b
   return <dialog ref={ref} className="mission-complete" aria-labelledby="complete-title" onCancel={e => e.preventDefault()}>
     <section><Patch name={reward.name} earned/>
       <h1 id="complete-title" tabIndex={-1} ref={heading}>Mission complete</h1>
-      <p>{reward.name}</p>
+      {landing?<div className="luna-dispatch"><small>LUNAR DISPATCH</small><strong>Touchdown confirmed</strong><span>{reward.name}</span></div>:<p>{reward.name}</p>}
       <dl><div><dt>Credits</dt><dd>+{reward.credits.toLocaleString("en-US")}</dd></div>
         <div><dt>Research</dt><dd>+{reward.research.toLocaleString("en-US")}</dd></div></dl>
-      {!!reward.grant && <p>First flight bonus · +{Math.floor(reward.grant)} propellant</p>}
+      {!!reward.grant && <p>Fuel delivery · +{Math.floor(reward.grant)} propellant</p>}
       <div className="flight-recap">
         <span>Elapsed<b>{Math.floor(flight.t/60)}m {Math.floor(flight.t%60)}s</b></span>
         {flight.launchOrigin!=="moon" && <span>Peak altitude<b>{(flight.maxAlt/1000).toFixed(1)} km</b></span>}
         <span>Speed<b>{Math.round(speed(flight))} m/s</b></span>
       </div>
-      <button className={reward.name==="Atmospheric Sounding"?"":"primary"} onClick={() => choose(false)}>{flight.status === "flying" ? "Continue flying" :
+      <button className={reward.name==="Atmospheric Sounding"?"":"primary"} onClick={() => choose(false)}>{landing ? "Visit lunar outpost" : flight.status === "flying" ? "Continue flying" :
         flight.status === "landed" ? "View landing site" : "View flight result"}</button>
       <button className={reward.name==="Atmospheric Sounding"?"primary":""} onClick={() => choose(true)}>Return to base</button>
       <small>{flight.launchOrigin === "moon" ? "Lunar Base" : "Earth Base"}</small>

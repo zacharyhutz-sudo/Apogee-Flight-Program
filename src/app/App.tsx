@@ -448,6 +448,7 @@ export default function App() {
           ) : undefined
         }
         dismissLabel={
+          radio.title==="Milo · Flight director" ? "Mute flight director" :
           radio.ack === "apPeSeen"
             ? "Dismiss AP and PE lesson"
             : sortie === "hop"
@@ -455,6 +456,7 @@ export default function App() {
               : "Hide tutorial"
         }
         dismiss={() =>
+          radio.title==="Milo · Flight director" ? m.toggleDirector() :
           m.updateTutorial(
             radio.ack === "apPeSeen"
               ? { apPeSeen: true }
@@ -867,7 +869,7 @@ export default function App() {
           <button className="visit-moon-landing" onClick={m.openLunar}>Moon outpost · Visit base</button>}
       </main>
 
-      {s.completion && <MissionComplete flight={s} choose={base => { D(""); m.finishCompletion(base); }} />}
+      {s.completion && <MissionComplete landing={s.body==="moon" && s.status==="landed"} flight={s} choose={base => { D(""); m.finishCompletion(base); }} />}
       {dialog && !s.completion && (
         <Dialog
           tone={["reset", "import", "stage"].includes(dialog) ? "warning" : undefined}
@@ -894,11 +896,13 @@ export default function App() {
           {dialog==="loss" && <section className="loss-card">
             <h3>Vehicle lost · T+ {clock(s.t)}</h3>
             <p>{s.crashReason || "Surface impact"}</p>
+            {m.mission.program.retryPaid && <p>First-flight insurance returned the hardware cost and fuel to your base.</p>}
             <strong>Next attempt</strong>
             {s.crashReason?.includes("lateral") && <p>Reduce sideways speed before the final descent.</p>}
             {s.crashReason?.includes("tilt") && <p>Bring the nose upright. Keep tilt below {touchdown.maxTilt}°.</p>}
             {(!s.crashReason || s.crashReason.includes("vertical")) && <p>Start braking earlier. Aim for less than {touchdown.maxVr} m/s at touchdown.</p>}
-            <button className="primary" onClick={()=>{D("");m.reset()}}>Return to pad</button>
+            {m.mission.program.retryPaid && <button className="primary" onClick={()=>{D("");m.visitSite()}}>Return to program</button>}
+            <button onClick={()=>{D("");m.reset()}}>Return to pad</button>
           </section>}
           {dialog === "menu" && (
             <>

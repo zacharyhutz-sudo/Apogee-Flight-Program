@@ -1,3 +1,4 @@
+import { Campaign } from "./Campaign";
 import { Expeditions } from "./Expeditions";
 import { Orbit } from "lucide-react";
 import { ColonyPanel } from "./ColonyPanel";
@@ -40,7 +41,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     return () => clearTimeout(timer);
   }, [receipt]);
   const [grid, setGrid]=useState(false);
-  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | "colony" | "routes" | null>(null);
+  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | "colony" | "program" | "routes" | null>(null);
   const [selected, setSelected] = useState<LunarKind>();
   const [placement, setPlacement] = useState<{ kind: LunarKind; tile: LunarTile; from?: LunarTile }>();
   const [message, setMessage] = useState("");
@@ -255,8 +256,12 @@ export function LunarSite({ mission: m, bases, onBase }: {
       </footer>
     </div>
 
+    {modal === "program" && <Dialog title="Space Program" close={()=>setModal(null)}>
+      <Campaign m={m} go={plan=>setModal(plan.action==="routes"?"routes":"facilities")}/>
+    </Dialog>}
     {modal === "routes" && <Dialog title="Expeditions" close={()=>setModal(null)}><Expeditions m={m}/></Dialog>}
     {modal === "colony" && <Dialog title="Lunar colony" close={()=>setModal(null)}>
+      <button onClick={()=>setModal("program")}>Space Program</button>
       <ColonyPanel m={m} inspect={inspect}/>
     </Dialog>}
     {modal === "production" && <Dialog title="Lunar production" close={()=>setModal(null)}>

@@ -3,7 +3,7 @@ import test from "node:test";
 import { fresh, validate } from "../src/persistence/save.ts";
 import { exchangeNovaShard, boostFacility, tickEconomy, collectResource, applyContractReward } from "../src/program/program.ts";
 
-test("store overfill survives ticks, capped rewards and save validation", () => {
+test("store overfill survives ticks, protected first rewards and capped repeats", () => {
   const save = fresh();
   const p = save.program;
   exchangeNovaShard(p, "credits");
@@ -12,7 +12,11 @@ test("store overfill survives ticks, capped rewards and save validation", () => 
   tickEconomy(p, 120);
   assert.equal(p.credits, 2850);
   assert.equal(collectResource(p, "credits").collected, 0);
-  assert.equal(applyContractReward(p, "sounding").state.credits, 2850);
+  const first=applyContractReward(p, "sounding").state;
+  assert.equal(first.credits, 3300);
+  tickEconomy(first,120);
+  assert.equal(first.credits,3300);
+  assert.equal(applyContractReward(first, "sounding").state.credits,3300);
   const restored = validate(JSON.parse(JSON.stringify(save))).program;
   assert.equal(restored.credits, 2850);
   assert.equal(restored.propellant, 1600);

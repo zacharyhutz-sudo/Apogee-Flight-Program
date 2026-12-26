@@ -1,3 +1,4 @@
+import { recordCampaign, claimChapter } from "../program/campaign";
 import { expedition, type ExpeditionAction } from "../program/expeditions";
 import { recordFlight } from "../sim/recorder";
 import {
@@ -122,6 +123,7 @@ export function useMission() {
   function save() {
     if (!ready.current) return;
     const m = mission.current;
+    recordCampaign(m.program);
     m.revision++;
     m.program.lastRealTimestampMs = Date.now();
     dirty.current = false;
@@ -500,6 +502,10 @@ export function useMission() {
     delete s.completion;
     rate.current = 1;
     paused.current = toBase && s.status === "flying";
+    if (!toBase && s.body==="moon" && s.status==="landed" && mission.current.program.lunar.unlocked) {
+      mission.current.view = "lunar";
+      setPendingContract(null);
+    }
     if (toBase) {
       mission.current.view = s.launchOrigin === "moon" ? "lunar" : "site";
       setPendingContract(null);
@@ -935,6 +941,10 @@ export function useMission() {
               ? "Surface impact. Vehicle lost."
               : "Soft touchdown confirmed.",
           );
+          if (program.retryPaid) {
+            log("First attempt covered. Hardware and fuel returned.");
+            setNotice("Flight insurance · Hardware and fuel returned");
+          }
           const pilotMsg = resolvePilotFlightOutcome(program, s);
           if (pilotMsg) {
             log(pilotMsg);
@@ -1042,6 +1052,18 @@ export function useMission() {
     change,
     collectFacility,
     updateTutorial,
+    claim(i:number) {
+      if (!ready.current || !claimChapter(mission.current.program,i)) return false;
+      save();
+      refresh();
+      return true;
+    },
+    toggleDirector() {
+      const book = recordCampaign(mission.current.program);
+      book.quiet = !(book.quiet ?? (mission.current.tutorial.status==="off"));
+      save();
+      refresh();
+    },
     launch,
     launchFreeSim,
     openWorkshop,

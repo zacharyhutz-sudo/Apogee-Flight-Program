@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { fresh } from "../src/persistence/save.ts";
 
-test("store exchanges survive a reload and each shard removes ten minutes", async ({ page }) => {
+test("store exchanges survive a reload and one boost finishes the new one-minute upgrade", async ({ page }) => {
   const save = fresh();
   save.tutorial.status = "off";
   save.program.research = 60;
@@ -30,9 +30,9 @@ test("store exchanges survive a reload and each shard removes ten minutes", asyn
     return p.buildings.find(b => b.kind === "command").upgradingUntilMs;
   });
   const before = await deadline();
+  expect(before).toBeGreaterThan(await page.evaluate(()=>Date.now()));
   await boost.click();
-  expect(await deadline()).toBe(before - 600000);
-  await boost.click();
+  expect(await deadline()).toBeUndefined();
   await expect(boost).toHaveCount(0);
   await expect(page.locator(".inspector .lv-badge")).toContainText("Lv 2");
   await expect(page.locator(".res-pill.nova strong")).toHaveText("∞");

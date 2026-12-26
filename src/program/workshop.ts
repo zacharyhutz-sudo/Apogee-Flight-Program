@@ -700,8 +700,21 @@ export function computeFuelTopology(bp: RocketBlueprint): FuelTopology {
   };
 }
 
+export function recoveryBlueprint(): RocketBlueprint {
+  return {
+    id: "bp_sparrow", name: "Sparrow Rescue", version: 1,
+    parts: [
+      { uid: "r1", partId: "chute_mk1", stage: 0, symmetry: 1 },
+      { uid: "r2", partId: "pod_probe", stage: 0, symmetry: 1 },
+      { uid: "r3", partId: "tank_s", stage: 0, symmetry: 1 },
+      { uid: "r4", partId: "eng_kestrel", stage: 0, symmetry: 1 },
+      { uid: "r5", partId: "legs_mk1", stage: 0, symmetry: 2, mount: "side", parentUid: "r3" },
+    ],
+  };
+}
+
 export function starterBlueprints(): RocketBlueprint[] {
-  return [
+  const fleet: RocketBlueprint[] = [
     {
       id: "bp_pioneer_orbiter",
       name: "Pioneer Orbital",
@@ -725,7 +738,14 @@ export function starterBlueprints(): RocketBlueprint[] {
         { uid: "s3", partId: "eng_kestrel", stage: 0, symmetry: 1 },
       ],
     },
+    recoveryBlueprint(),
   ];
+  const lander = structuredClone(fleet[0]);
+  lander.id = "bp_luna";
+  lander.name = "Luna Scout";
+  lander.parts[0].partId = "pod_probe";
+  lander.parts.push({ uid:"p7", partId:"legs_mk1", stage:1, symmetry:2, mount:"side", parentUid:"p2" });
+  return [...fleet,lander];
 }
 
 export function analyzeBlueprint(

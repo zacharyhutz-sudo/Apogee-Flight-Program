@@ -1,3 +1,6 @@
+import { Campaign } from "./Campaign";
+import { nextPlan, type Plan } from "../program/campaign";
+import { Flag } from "lucide-react";
 import { Expeditions } from "./Expeditions";
 import { Orbit } from "lucide-react";
 import { Academy, FlightReview } from "./FlightReview";
@@ -160,7 +163,7 @@ export function LaunchSite({
   const credPct = Math.min(100, (100 * p.credits) / caps.credits);
 
   const [panel, P] = useState<
-    "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "academy" | "review" | "routes" | null
+    "program" | "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "academy" | "review" | "routes" | null
   >(null);
   const [lighting, setLighting] = useState(readLighting);
   const [zoom, setZoom] = useState(0);
@@ -385,7 +388,7 @@ export function LaunchSite({
         : "First stop: open Contracts. I’ll show you how missions, payouts, and free simulations work."}</MiloGuide>;
     if (buildingLesson && hasTwoFoundries)
       return <MiloGuide actions={<button className="primary" onClick={finishTour}>Got it</button>}>
-        Two foundries on the range! Try Kármán Line Hop with Pioneer Orbital. Separate the booster after burnout. Upgrade the Credit Bank before Mission Control.
+        Two foundries on the range! Open Program to collect your first patch. Fly Kármán Line Hop with Pioneer Orbital and stage at burnout.
       </MiloGuide>;
     if (buildingLesson)
       return <MiloGuide actions={<button onClick={() => {
@@ -425,7 +428,26 @@ export function LaunchSite({
   const nowMs = Date.now();
   const openJob = (job: Job) => CONTRACTS[job].tier <= level(p,"command") && !contractCooldownRemainingMs(p,job,nowMs);
   const completed = CONTRACT_JOBS.filter(job=>p.completed[job]>0);
-  const suggested = CONTRACT_JOBS.find(job=>openJob(job) && !p.completed[job]);
+  const plan = panel==="board" ? nextPlan(p) : undefined;
+  const suggested = plan?.job;
+  const grants = p.campaign?.earned.filter(i=>!p.campaign?.claimed.includes(i)).length ?? 0;
+  function follow(step:Plan) {
+    cancel();
+    P(null);
+    if (step.action==="moon") return m.openLunar();
+    if (step.action==="workshop") return onWorkshop();
+    if (step.action==="bank" || step.action==="command") {
+      const b=p.buildings.find(b=>b.kind===step.action);
+      if (b) S({x:b.x,y:b.y});
+      return;
+    }
+    if (step.job) {
+      if (step.blueprint) m.selectBlueprint(step.blueprint);
+      return pick(step.job);
+    }
+    if (step.action==="board") return showPanel("board");
+    P(step.action);
+  }
   const visibleJobs = CONTRACT_JOBS.filter(job=>filter==="Completed" ? p.completed[job]>0 : filter==="Open" ? openJob(job) : true);
   const busyCrews = activeUpgrades(p, nowMs).length;
   const totalCrews = maxBuilderSlots(p);
@@ -518,9 +540,10 @@ export function LaunchSite({
           </button>
         </header>
 
-        {bases.length === 1 && <div className="range-id">
-          <span>APOGEE</span> Earth Range
-        </div>}
+        {!selected && <button className={"program-open"+(bases.length>1?" multi":"")} aria-label="Space Program"
+          disabled={buttonsDisabled} onClick={()=>P("program")}><Flag size={16}/> Program
+          {grants>0 && <b aria-label={grants+" grants ready"}>+{grants}</b>}
+        </button>}
         {m.loaded && !panel && <BaseNavigator bases={bases} current="sol/earth" visit={onBase} />}
         <button
           className={"site-cloud-btn" + (m.cloudEmail ? " synced" : "")}
@@ -760,7 +783,7 @@ export function LaunchSite({
         <Dialog
           tone={panel === "replace" ? "warning" : undefined}
           title={
-            panel === "routes" ? "Expeditions" : panel === "academy" ? "Flight academy" : panel === "review" ? "Flight recorder" :
+            panel === "program" ? "Space Program" : panel === "routes" ? "Expeditions" : panel === "academy" ? "Flight academy" : panel === "review" ? "Flight recorder" :
             panel === "resources" ? "Program resources" : panel === "more" ? "More" : panel === "store"
               ? "Store"
               : panel === "crew"
@@ -777,6 +800,7 @@ export function LaunchSite({
           }
           close={() => P(null)}
         >
+          {panel === "program" && <Campaign m={m} go={follow}/>}
           {panel === "store" && (
             <div className="nova-store">
               <div className="nova-wallet"><Gem /><strong>Sandbox</strong><b>{p.sandbox?"On":"Off"}</b></div>
@@ -853,6 +877,11 @@ export function LaunchSite({
                 <Rocket />
                 Free simulation · No cost or payout
               </button>
+              {!touring && plan && filter!=="Completed" && filter!=="Rotating" && <div className="director">
+                {!p.campaign?.quiet && <p>{plan.tip}</p>}
+                <button aria-label="Follow program recommendation" onClick={()=>follow(plan.action==="board" && !plan.job ? { ...plan, action:"program" } : plan)}>
+                  {plan.action==="board" && !plan.job?"Space Program":plan.label}</button>
+              </div>}
               <section className="career">
                 <div><strong>Flight record</strong><span>{completed.length} / {CONTRACT_JOBS.length} patches</span></div>
                 <div className="career-track">{CONTRACT_JOBS.map(job=><i key={job} className={p.completed[job]?"earned":job===suggested?"next":""} />)}</div>
@@ -955,7 +984,8 @@ export function LaunchSite({
               <div className="contract-list">
                 {visibleJobs.map((job) => {
                   const c = CONTRACTS[job];
-                  const check = job === "sounding" ? null : inspectContractBlueprint(p, job, p.activeBlueprintId);
+                  const recommended = job===suggested ? plan?.blueprint : undefined;
+                  const check = job === "sounding" ? null : inspectContractBlueprint(p, job, recommended??p.activeBlueprintId);
                   const vehicle = check?.vehicle ?? contractVehicle(p, job);
                   const q = quote(p, job, vehicle);
                   const mcLv = level(p, "command");
@@ -984,7 +1014,7 @@ export function LaunchSite({
                       <p>{c.goal}</p>
                       {job===suggested && check?.vehicle && <small>{vehicle.name} · {check.error || "Preflight checks passed"}</small>}
                       {fuelGrant(p,job)>0 && <small>First success · up to +{fuelGrant(p,job)} propellant</small>}
-                      {p.credits - q.hardwareCost + q.credits + q.firstTimeBonus > caps.credits && <small className="lock-note">Payout exceeds bank space. Upgrade the Credit Bank first.</small>}
+                      {p.credits - q.hardwareCost + q.credits + q.firstTimeBonus > caps.credits && <small className="lock-note">{q.isRepeat?"Repeat payout exceeds bank space. Upgrade the Credit Bank first.":"First payout protected above bank capacity."}</small>}
                       <div className="cost-strip">
                         <span>
                           <Coins size={13} />
@@ -1017,7 +1047,7 @@ export function LaunchSite({
                           disabled={Boolean(reason)}
                           data-milo-focus={needsFlight && job === "sounding" && !reason && (!contractsTour || contractsStepNum === 2)}
                           aria-label={"Accept " + c.name}
-                          onClick={() => pick(job)}
+                          onClick={() => recommended && plan ? follow(plan) : pick(job)}
                         >
                           Prepare <ArrowRight />
                         </button>
@@ -1121,6 +1151,7 @@ export function LaunchSite({
                   {resource === "credits" ? "Credits" : "Propellant"}</h3>
                 <dl>
                   <dt>In storage</dt><dd>{Math.floor(p[resource]).toLocaleString("en-US")} / {caps[resource].toLocaleString("en-US")}</dd>
+                  {resource==="credits" && p.credits>caps.credits && <><dt>Above bank limit</dt><dd>{p.credits-caps.credits} C · spendable</dd></>}
                   <dt>Per hour</dt><dd>+{kind === "foundry" ? creditRate : propRate}</dd>
                   <dt>Ready to collect</dt><dd>{available} / {hopperCaps[resource]}</dd>
                 </dl>
@@ -1148,6 +1179,7 @@ export function LaunchSite({
               ))}
             </div>
             <div className="menu-grid">
+              <button onClick={()=>P("program")}><Flag/>Space Program</button>
               <button onClick={()=>P("routes")}><Orbit/>Expeditions</button>
               <button onClick={() => P("academy")}><BookOpen />Flight academy</button>
               <button onClick={() => P("review")}><Activity />Recorder</button>

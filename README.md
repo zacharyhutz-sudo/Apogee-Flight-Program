@@ -1,6 +1,18 @@
 # Apogee Flight Program
 
-See [Game design and roadmap](GAME_DESIGN.md) for current direction and [Starting a program](#starting-a-program--phase-20) for the latest update.
+See [Game design and roadmap](GAME_DESIGN.md) for current direction.
+
+## Space Program · Phase 22
+
+Open **Program** on the Earth range, or **Colony progress and crew → Space Program** on the Moon. You can fly any available mission in any order. The ten chapters give you a route through the game. Use **Flight museum** to revisit milestones, and collect the chapter grants once per save. Older saves keep their progress and designs. The hangar adds the new craft once if there is room.
+
+1. Fly sponsored Atmospheric Sounding, then build a second Solar Foundry. Use Pioneer Orbital for the Hop and separate at burnout.
+2. Prepare Suborbital Recovery with Sparrow Rescue. Climb upright for about 15 seconds at full thrust. Coast above 20 km. Brake on the way down around 10 km, open the chute below 200 m/s and extend the legs.
+3. Claim Breaking the Sky for 2,000 credits and 10 RD. Fly First Stable Orbit with Pioneer Orbital and collect Blue Marble for 750 credits and 20 RD. Upgrade the Credit Bank (30 seconds), then Mission Control (60 seconds).
+4. Fly Luna Scout for the flyby and outpost. Milo gives flight cues for stock craft. You steer, stage and brake. Flight times assume full power and prompt staging. Check your actual trajectory on the map. On the Moon, cancel lateral speed and touch down upright on extended legs below 15 m/s vertically and 10 m/s laterally.
+5. Build the lunar port and open Expeditions. Continue to Utopia, Callisto, the generation ship and a thriving extrasolar biosphere. The final patch stays earned even if conditions later deteriorate.
+
+**Flight insurance.** On fixed contracts, crashes and unsuccessful touchdowns before the first success return hardware costs and fuel up to tank space. Abandoning a flight, rotating contracts and repeats are excluded. First-success credits and chapter grants remain spendable above the bank limit. Repeat payouts and production still respect storage. In an underfunded program, a sponsored Sounding repeat bypasses the cooldown and restores a minimum balance of 670 credits and 440 propellant on success. Switch Milo off in Program to fly without ongoing director prompts.
 
 ## Starting a program · Phase 20
 

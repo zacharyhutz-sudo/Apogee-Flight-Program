@@ -224,8 +224,8 @@ export function Workshop({
       : null;
   const contractPayout = fixedJob
     ? (() => {
-        const q = quote(p, fixedJob, contractVehicle(p, fixedJob));
-        return { credits: q.credits, research: q.research };
+        const q = quote(p, fixedJob, contractVehicle(p, fixedJob), effectivePilotId || undefined);
+        return { credits: q.credits + q.firstTimeBonus, research: q.research };
       })()
     : rotatingOffer
       ? {
@@ -2172,6 +2172,7 @@ export function Workshop({
                         </span>
                       </div>
                       <p>{contractGoal}</p>
+                    {fixedJob && !p.completed[fixedJob] && <small>First success pays in full. Failed landings and crashes before success are insured.</small>}
                       {rotatingOffer && rotatingOffer.modifiers.length > 0 && (
                         <div className="vab-mod-strip">
                           {rotatingOffer.modifiers.map((mod) => (

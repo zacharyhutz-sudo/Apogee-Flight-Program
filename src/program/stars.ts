@@ -174,6 +174,7 @@ export type Colony = {
 };
 export type Site = { flight: Voyage } | { base: Colony };
 export type Network = {
+  firstLiving?: number;
   atlas?: Atlas;
   elapsed?: number;
   seed: number;
@@ -476,7 +477,7 @@ export function advanceStars(n: Network | undefined, seconds: number) {
   // Most live frames only need production. Resolve climates once per catch-up.
   let kinds: string[] | undefined;
   let active:
-    | { base: Colony; terrain: ReturnType<typeof potential> }[]
+    | { id: number; base: Colony; terrain: ReturnType<typeof potential> }[]
     | undefined;
   while (seconds > 0) {
     const dt = Math.min(cycleSeconds - elapsed, seconds);
@@ -488,12 +489,13 @@ export function advanceStars(n: Network | undefined, seconds: number) {
       // Orders cannot change during catch-up. Only commissioned ecosystems tick.
       active ??= n.sites.flatMap((site, id) =>
         site && "base" in site && site.base.ecosystem
-          ? [{ base: site.base, terrain: potential(n.seed, id, kinds![id]) }]
+          ? [{ id, base: site.base, terrain: potential(n.seed, id, kinds![id]) }]
           : [],
       );
-      for (const { base, terrain } of active) {
+      for (const { id, base, terrain } of active) {
         const e = base.ecosystem!;
         evolve(e, terrain, base.society?.focus ?? "balanced", base.ice);
+        if (e.streak === 3) n.firstLiving ??= id;
         base.ice -= e.spent ?? 0;
       }
       season(n, kinds, storage);
@@ -569,6 +571,7 @@ export function validNetwork(n: Network) {
     !n.sites.length ||
     n.sites.length > limit ||
     n.sites.length % sectorSize !== 0 ||
+    (n.firstLiving !== undefined && (!Number.isInteger(n.firstLiving) || !n.sites[n.firstLiving] || !("base" in n.sites[n.firstLiving]!))) ||
     !validAtlas(n)
   )
     return false;

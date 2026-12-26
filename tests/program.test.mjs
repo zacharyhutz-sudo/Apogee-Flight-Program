@@ -111,14 +111,14 @@ test("free simulation mode is strictly zero-cost and zero-payout", () => {
   assert.equal(p.research, 0);
 });
 
-test("real launch deducts hardware + propellant, first-orbit milestone awards once, failure loses cost", () => {
+test("real launch deducts hardware + propellant, first orbit pays once and only first attempts are insured", () => {
   const p = startProgram();
   p.buildings.find(b => b.kind === "bank").level = 2;
   p.propellant = 750;
   const f = fly(p, "orbit");
   assert.ok(f.orbitEarned);
   assert.equal(p.credits, 3150);
-  assert.equal(p.propellant, 0);
+  assert.equal(p.propellant, 440);
   assert.equal(p.research, 35);
   assert.equal(p.milestones.firstOrbit, true);
 
@@ -130,6 +130,14 @@ test("real launch deducts hardware + propellant, first-orbit milestone awards on
   assert.equal(payLaunch(p), "");
   doomed.status = "lost";
   assert.equal(settle(p, doomed), "");
+  assert.equal(p.credits, 3150);
+  assert.equal(p.propellant, 500);
+  assert.equal(p.completed.hop, 0);
+  p.completed.hop=1;
+  const repeat=prepare(p, "hop");
+  assert.equal(payLaunch(p), "");
+  repeat.status="lost";
+  assert.equal(settle(p,repeat), "");
   assert.equal(p.credits, 2850);
   assert.equal(p.propellant, 100);
 });

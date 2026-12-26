@@ -462,6 +462,10 @@ export const NOVA_EXCHANGE_UNITS = 1000;
 export const NOVA_BOOST_MINUTES = 10;
 
 export interface EconomyState {
+  campaign?: { earned: number[]; claimed: number[]; quiet?: boolean };
+  // Spendable grants above ordinary storage never increase production capacity.
+  protectedCredits?: number;
+  retryPaid?: boolean;
   /** Store purchases can take the wallet above the ordinary production limits. */
   purchasedBalanceLimit?: Partial<Record<StoreResource, number>>;
   credits: number;
@@ -554,6 +558,7 @@ export const startProgram = (): Program => {
   }));
   const blueprints = starterBlueprints();
   return {
+    campaign: { earned: [], claimed: [] },
     credits: 850,
     propellant: 600,
     research: 0,
@@ -712,7 +717,8 @@ export function activeUpgrades(p: Program, nowMs = Date.now()): Building[] {
 
 export function upgradeDurationSec(k: Kind, fromLevel: number): number {
   if (fromLevel <= 0) return 120;
-  if (fromLevel === 1) return k === "command" ? 900 : 600;
+  if (fromLevel === 1 && (k === "bank" || k === "command")) return k === "bank" ? 30 : 60;
+  if (fromLevel === 1) return 600;
   if (fromLevel === 2) return k === "command" ? 5400 : 2700;
   return k === "command" ? 21600 : 10800;
 }
@@ -858,11 +864,17 @@ export function contractCooldownSec(p: Program, job: Job): number {
   return Math.round(base * (1 - reduction));
 }
 
+// A sponsored repeat can restore a stranded program, even after an abandoned flight.
+export function reliefNeeded(p: Program) {
+  return p.completed.sounding > 0 && (p.credits < 670 || p.propellant < 440);
+}
+
 export function contractCooldownRemainingMs(
   p: Program,
   job: Job,
   nowMs = Date.now(),
 ): number {
+  if (job === "sounding" && reliefNeeded(p)) return 0;
   const until = p.contractCooldowns?.[job] ?? 0;
   return Math.max(0, until - nowMs);
 }
@@ -1052,9 +1064,14 @@ export function getWalletLimits(p: Program) {
   const storage = getStorageCaps(p);
   const bought = p.purchasedBalanceLimit;
   return {
-    credits: Math.max(storage.credits, safeFinite(bought?.credits ?? 0, 0)),
+    credits: Math.max(storage.credits, safeFinite(bought?.credits ?? 0, 0), p.protectedCredits ?? 0),
     propellant: Math.max(storage.propellant, safeFinite(bought?.propellant ?? 0, 0)),
   };
+}
+
+export function protectCredits(p: Program, amount: number) {
+  p.credits = Math.min(Number.MAX_SAFE_INTEGER, p.credits + amount);
+  if (p.credits > getStorageCaps(p).credits) p.protectedCredits = p.credits;
 }
 
 export function exchangeNovaShard(p: Program, resource: StoreResource) {
@@ -1625,7 +1642,9 @@ export function applyContractReward(state: Program, contractId: Job) {
   const q = quote(state, contractId);
   const milestoneBonus = q.firstTimeBonus;
   const totalCredits = q.credits + milestoneBonus;
-  const nextCredits = Math.max(state.credits, Math.min(state.credits + totalCredits, caps.credits));
+  const nextCredits = state.completed[contractId]
+    ? Math.max(state.credits, Math.min(state.credits + totalCredits, caps.credits))
+    : Math.min(Number.MAX_SAFE_INTEGER, state.credits + totalCredits);
   const nextResearch = Math.max(0, state.research + q.research);
   const nextCompleted = {
     ...state.completed,
@@ -1640,6 +1659,7 @@ export function applyContractReward(state: Program, contractId: Job) {
   const nextState: Program = {
     ...state,
     credits: nextCredits,
+    ...(nextCredits > caps.credits ? { protectedCredits: nextCredits } : {}),
     research: nextResearch,
     completed: nextCompleted,
     milestones: nextMilestones,
@@ -1732,6 +1752,7 @@ export function upgrade(
 }
 
 export function prepare(p: Program, job: Sortie, flight = initial()): Flight {
+  delete p.retryPaid;
   p.sortie = job;
   delete p.soundingVehicle;
   delete p.contractVehicle;
@@ -2194,6 +2215,7 @@ export function contractConditionMet(p: Program, f: Flight): boolean {
 }
 
 export function fuelGrant(p: Program, job: Sortie) {
+  if ((job === "orbit" || job === "lunar_flyby") && !p.completed[job]) return 440;
   if (job !== "sounding" && job !== "hop" && job !== "recovery") return 0;
   if (p.completed[job]) return 0;
   return job === "sounding" ? 150 : 440;
@@ -2207,15 +2229,31 @@ export function settle(p: Program, f: Flight): string {
   const report = job === "sounding" && p.paid ? p.soundingReport : undefined;
   if (report) report.peakAltitude = Math.max(report.peakAltitude, f.maxAlt);
   if (job === "practice" || !p.paid || p.rewarded) return "";
-  if (!contractConditionMet(p, f)) return "";
+  if (!contractConditionMet(p, f)) {
+    // Only a terminal first attempt can be reimbursed. No payout, XP, or contract credit.
+    if ((f.status === "lost" || f.status === "landed") && job !== "rotating" &&
+        !p.completed[job] && !p.retryPaid && p.award) {
+      const q = quote(p, job);
+      protectCredits(p, report?.hardwareSpent ?? q.hardwareCost);
+      const fuel = report?.propellantSpent ?? q.propellantCost;
+      p.propellant += Math.min(fuel, Math.max(0, getStorageCaps(p).propellant - p.propellant));
+      p.retryPaid = true;
+    }
+    return "";
+  }
   const booked = p.award;
   if (!booked) return "";
   const caps = getStorageCaps(p);
-  const grant = Math.min(fuelGrant(p, job), Math.max(0, caps.propellant - p.propellant));
+  const relief = job === "sounding" && !p.soundingVehicle && !!report && p.completed.sounding > 0 &&
+    (p.credits < 670 || p.propellant + report.propellantSpent < 440);
+  const grant = relief ? Math.max(0, 440 - p.propellant)
+    : Math.min(fuelGrant(p, job), Math.max(0, caps.propellant - p.propellant));
   p.propellant += grant;
   const totalCredits = booked.credits + booked.milestoneBonus;
   const prevCredits = p.credits;
-  p.credits = Math.max(p.credits, Math.min(p.credits + totalCredits, caps.credits));
+  if (job !== "rotating" && !p.completed[job]) protectCredits(p, totalCredits);
+  else p.credits = Math.max(p.credits, Math.min(p.credits + totalCredits, caps.credits));
+  if (relief) p.credits = Math.max(670, p.credits);
   p.research = Math.max(0, p.research + booked.research);
   p.rewarded = true;
   const gainedC = p.credits - prevCredits;
@@ -2297,6 +2335,8 @@ export function validProgram(value: unknown, f: Flight): value is Program {
   const natural = (n: unknown) =>
     typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
   if (
+    (p.protectedCredits !== undefined && !natural(p.protectedCredits)) ||
+    (p.retryPaid !== undefined && typeof p.retryPaid !== "boolean") ||
     !natural(p.credits) ||
     !natural(p.research) ||
     typeof p.propellant !== "number" ||
