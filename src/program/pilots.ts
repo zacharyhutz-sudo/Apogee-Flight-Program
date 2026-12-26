@@ -1,7 +1,7 @@
 import { clamp } from "../sim/flight.ts";
 
 export type PilotRarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
-export type PilotStatus = "ready" | "flying" | "stranded";
+export type PilotStatus = "ready" | "flying" | "stranded" | "stationed";
 export const MOON_DUTIES = ["mining", "refining", "research"] as const;
 export type MoonDuty = typeof MOON_DUTIES[number];
 export type DutyStation = "foundry" | "lab" | "office" | MoonDuty;
@@ -405,7 +405,7 @@ export function isValidCrewState(value: unknown): value is CrewState {
       natural(p.stars) &&
       p.stars >= 1 &&
       p.stars <= MAX_PILOT_STARS &&
-      (p.status === "ready" || p.status === "flying" || p.status === "stranded") &&
+      (p.status === "ready" || p.status === "flying" || p.status === "stranded" || p.status === "stationed") &&
       (p.duty === undefined || p.duty === "foundry" || p.duty === "lab" || p.duty === "office" || moonDuty(p.duty)) &&
       natural(p.missionsFlown)
     );

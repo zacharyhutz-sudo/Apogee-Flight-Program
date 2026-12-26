@@ -2,6 +2,18 @@
 
 See [Game design and roadmap](GAME_DESIGN.md) for current direction.
 
+## Meridian Station · Phase 24
+
+**First visit.** Complete First Stable Orbit, choose **Rendezvous with Kepler** and dock. Open **Fleet → Build Meridian** and install the docking hub for 200 credits. In **Ships**, deliver 500 kg of active-stage fuel to the station's fuel cells for 250 credits and at least 5 RD before parking. This covers the hub cost and keeps the early lunar route funded. Refuel at Kepler if needed. On Earth, open **More → Fleet**.
+
+- **Station** adds five modules to the Kepler complex. The hub provides one berth, the service truss adds two, the habitat houses two pilots, solar wings power the satellite rack and the survey lab doubles unclaimed survey research. Each module earns research. Completing all five pays a one-time 800-credit construction bonus.
+- **Ships** stores vehicles after completed fixed contracts. Transfer an onboard pilot to the habitat before parking. Take command from Earth after finishing or parking your current flight. Returning to a ship restores the vehicle and its fuel with a fresh flight log. The original contract stays paid. Each ship can fulfill the fuel-cell delivery once, including across parking and reloads.
+- **Crew** transfers pilots between a completed flight and the habitat. Send off-duty pilots from Earth for 50 propellant each. The return shuttle is free. Each resident adds 5 RD to supply deliveries.
+- **Survey** deploys up to three self-propelled satellites to circular 130, 160 and 190 km Earth orbits for 150 credits each. Claim one survey per satellite after a full orbit. Their clocks advance during flight, time warp on paid missions, base operations and offline progress.
+- **Rescue** a stranded pilot without paying the recovery fee. In a paid flight from stable prograde Earth orbit, tap the SOS marker or choose the rescue target in Orbital operations. Intercept, trim up three times, approach and dock, then send the crew home. Once the hub is built and no pilots are stranded, the Aurora rescue offers a one-time 600 credits and 20 RD. Pods have no fuel supply.
+
+Station construction, ship storage and rescues require paid flights. The free trainer remains isolated. Saves from earlier versions start without a station and keep existing flights and Kepler fuel.
+
 ## Orbital operations · Phase 23
 
 Open **More → Docking practice** on Earth to start in a 60 km training orbit. Practice is temporary and leaves your saved flight, depot and program funds alone. In flight, use **Plan** on the orbital map or **Mission menu → Orbital operations**. First Stable Orbit also offers a direct rendezvous after the payout.

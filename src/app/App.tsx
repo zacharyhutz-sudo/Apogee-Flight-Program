@@ -96,7 +96,9 @@ export default function App() {
     o = orbit(s);
   const [panel, D] = useState(""),
     [error, E] = useState("");
-  const dialog = s.approach ? "navigation" : panel;
+  const dialog = s.approach || panel==="rescue" ? "navigation" : panel;
+  // A restored approach has no previous menu. Keep its receipt visible on release.
+  useEffect(()=>{ if (s.approach && !panel) D("navigation"); },[s.approach,panel]);
   useFlightFeedback(s);
   const [apsis,selectApsis] = useState<"Ap"|"Pe"|null>(null);
   const [steerDir, setSteerDir] = useState<-1 | 0 | 1>(0);
@@ -546,7 +548,7 @@ export default function App() {
         </div>
         {(!active || mapVisited) && <div className={"orbital-layer" + (active ? " leaving" : "")}
           hidden={active && !fading} aria-hidden={active} inert={active}>
-          <OrbitalMap onNavigate={()=>open("navigation")} onApsis={point=>{selectApsis(point);D("warp");}} key={mapKey} toolbar={active ? null : toolbar} s={s} entry={mapEntry} camera={mapCam} trackingLevel={trackingLevel}
+          <OrbitalMap onRescue={()=>open("rescue")} program={m.mission.program} onNavigate={()=>open("navigation")} onApsis={point=>{selectApsis(point);D("warp");}} key={mapKey} toolbar={active ? null : toolbar} s={s} entry={mapEntry} camera={mapCam} trackingLevel={trackingLevel}
             onOpenFlight={() => { rocketCam.current?.setZoom?.(0.32); toggleView(false); }} />
         </div>}
         <div className="shade" aria-hidden="true" />
@@ -896,7 +898,7 @@ export default function App() {
           }
           close={() => D("")}
         >
-          {dialog==="navigation" && <Navigation mission={m} close={()=>D("")}/>}
+          {dialog==="navigation" && <Navigation initialRescue={panel==="rescue"} mission={m} close={()=>D("")}/>}
           {dialog==="countdown" && <Countdown cancel={()=>D("")} launch={()=>{D("");if(pad && inFlight)m.launch();}}/>}
           {dialog==="loss" && <section className="loss-card">
             <h3>Vehicle lost · T+ {clock(s.t)}</h3>

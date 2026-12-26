@@ -1,3 +1,4 @@
+import { FleetPanel } from "./FleetPanel";
 import { Navigation } from "./Navigation";
 import { Campaign } from "./Campaign";
 import { nextPlan, type Plan } from "../program/campaign";
@@ -164,7 +165,7 @@ export function LaunchSite({
   const credPct = Math.min(100, (100 * p.credits) / caps.credits);
 
   const [panel, P] = useState<
-    "program" | "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "training" | "academy" | "review" | "routes" | null
+    "program" | "resources" | "board" | "store" | "build" | "crew" | "replace" | "cloud" | "sounding-report" | "more" | "fleet" | "training" | "academy" | "review" | "routes" | null
   >(null);
   const [lighting, setLighting] = useState(readLighting);
   const [zoom, setZoom] = useState(0);
@@ -784,7 +785,7 @@ export function LaunchSite({
         <Dialog
           tone={panel === "replace" ? "warning" : undefined}
           title={
-            panel === "training" ? "Docking practice" : panel === "program" ? "Space Program" : panel === "routes" ? "Expeditions" : panel === "academy" ? "Flight academy" : panel === "review" ? "Flight recorder" :
+            panel === "fleet" ? "Orbital fleet" : panel === "training" ? "Docking practice" : panel === "program" ? "Space Program" : panel === "routes" ? "Expeditions" : panel === "academy" ? "Flight academy" : panel === "review" ? "Flight recorder" :
             panel === "resources" ? "Program resources" : panel === "more" ? "More" : panel === "store"
               ? "Store"
               : panel === "crew"
@@ -1166,6 +1167,7 @@ export function LaunchSite({
             <button onClick={() => showPanel("store")}><Gem /> Sandbox settings</button>
           </div>}
           {panel === "routes" && <Expeditions m={m}/>}
+          {panel === "fleet" && <FleetPanel m={m} close={()=>P(null)}/>}
           {panel === "training" && <Navigation mission={m} training close={()=>P(null)}/>}
           {panel === "academy" && <Academy/>}
           {panel === "review" && <FlightReview trace={m.mission.trace ?? []}/>}
@@ -1184,6 +1186,7 @@ export function LaunchSite({
               <button onClick={()=>P("program")}><Flag/>Space Program</button>
               <button onClick={()=>P("routes")}><Orbit/>Expeditions</button>
               <button onClick={() => P("academy")}><BookOpen />Flight academy</button>
+              <button onClick={()=>P("fleet")}><Orbit/>Fleet</button>
               <button onClick={()=>P("training")}><Orbit/>Docking practice</button>
               <button onClick={() => P("review")}><Activity />Recorder</button>
               <button onClick={() => showPanel("cloud")}><Cloud />Cloud save</button>

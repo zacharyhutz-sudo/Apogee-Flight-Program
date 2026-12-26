@@ -462,6 +462,7 @@ export const NOVA_EXCHANGE_UNITS = 1000;
 export const NOVA_BOOST_MINUTES = 10;
 
 export interface EconomyState {
+  fleet?: import("./fleet.ts").Fleet;
   stationFuel?: number;
   campaign?: { earned: number[]; claimed: number[]; quiet?: boolean };
   // Spendable grants above ordinary storage never increase production capacity.
@@ -1192,6 +1193,7 @@ export function applyOfflineProgress(state: Program, nowMs: number) {
     lunar: nextLunar,
     lastRealTimestampMs: validNow,
   };
+  if (state.fleet) nextState.fleet = { ...state.fleet, time: state.fleet.time + elapsedSec };
   if (state.frontier) {
     nextState.frontier = structuredClone(state.frontier);
     advanceFrontier(nextState.frontier, elapsedSec);

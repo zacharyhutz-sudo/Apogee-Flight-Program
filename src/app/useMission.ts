@@ -1,3 +1,4 @@
+import { fleetOrder, type Order } from "../program/fleet";
 import { command, type Command } from "../sim/navigation";
 import { recordCampaign, claimChapter } from "../program/campaign";
 import { expedition, type ExpeditionAction } from "../program/expeditions";
@@ -280,6 +281,7 @@ export function useMission() {
       s.status = "flying";
       paused.current = false;
       s.launchOrigin = s.body ?? "earth";
+      if (prog.fleet) s.orbitEpoch = prog.fleet.time;
     }, costNote);
   }
 
@@ -497,11 +499,34 @@ export function useMission() {
     }
   }
 
+  function manageFleet(order: Order) {
+    const data=mission.current;
+    if (!ready.current || (data.view!=="site" && !paused.current))
+      return {error:"Pause before issuing fleet orders."};
+    const result=fleetOrder(data,order);
+    if ("error" in result) return result;
+    if (result.switched) {
+      setPendingContract(null);
+      stopAt.current=null;
+      data.log=[];
+      data.trace=[];
+      install(data);
+      setNotice(data.view==="site" ? result.log : "");
+    }
+    log(result.log);
+    if (data.flight.status==="flying") recordFlight(data.trace ??= [],data.flight,true);
+    save();
+    refresh();
+    return result;
+  }
+
   function navigate(action: Command) {
     const f = vessel.current, data = mission.current;
     if (!ready.current || !paused.current) return { error: "Pause your flight first." };
+    const before=f.t;
     const result = command(data.program, f, action);
     if ("error" in result) return result;
+    if (data.program.fleet && data.program.paid) data.program.fleet.time+=f.t-before;
     rate.current = 1;
     stopAt.current = null;
     log(result.log);
@@ -858,7 +883,7 @@ export function useMission() {
         return;
       }
       if (!paused.current && !s.approach && s.status === "flying") {
-        const prevFuel = s.fuel[s.stage],
+        const prevTime = s.t, prevFuel = s.fuel[s.stage],
           wasOrbit = s.orbitEarned,
           wasAlt = s.maxAlt;
         let reward = "";
@@ -919,6 +944,7 @@ export function useMission() {
           acc -= STEP;
         }
         dirty.current = true;
+        if (program.fleet) program.fleet.time+=program.paid ? s.t-prevTime : dt;
         tickEconomy(program, dt);
         if (completeFinishedUpgrades(program, Date.now()) > 0) {
           save();
@@ -980,6 +1006,7 @@ export function useMission() {
       } else {
         acc = 0;
         if (baseOpen || (!paused.current && s.status !== "flying")) {
+          if (program.fleet) program.fleet.time+=dt;
           tickEconomy(program, dt);
           const doneUpgrades = completeFinishedUpgrades(program, Date.now());
           dirty.current = true;
@@ -1069,6 +1096,7 @@ export function useMission() {
     rate: rate.current,
     change,
     navigate,
+    manageFleet,
     collectFacility,
     updateTutorial,
     claim(i:number) {

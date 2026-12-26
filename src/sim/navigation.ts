@@ -8,8 +8,12 @@ import type { Program } from "../program/program.ts";
 const tau = Math.PI * 2;
 export const depotRadius = R + 90000;
 export const capacity = 6000;
-const rate = Math.sqrt(MU / depotRadius ** 3);
-export const stationAngle = (t: number) => (1.25 + t * rate) % tau;
+export const podRadius = R + 115000;
+export const orbitTime = (f: Flight) => f.t + (f.orbitEpoch ?? 0);
+export function stationAngle(t: number, rescue = false) {
+  const r = rescue ? podRadius : depotRadius;
+  return ((rescue ? 4.2 : 1.25) + t * Math.sqrt(MU / r ** 3)) % tau;
+}
 export const stock = (p: Program, f: Flight) =>
   (p.sortie === "practice" ? f.practiceStock : p.stationFuel) ?? capacity;
 
@@ -29,7 +33,7 @@ export function trainer() {
 export type NodeTime = "Now" | "Ap" | "Pe";
 export type Plan =
   | { kind: "burn"; at: NodeTime; along: number; radial: number; circular?: boolean }
-  | { kind: "meet"; laps: 1 | 6 };
+  | { kind: "meet"; rescue?: string; laps: 1 | 6 };
 export type Control = "up" | "down" | "fast" | "slow" | "dock" | "leave" | "fill" | "supply";
 export type Command = Plan | Control;
 type Result = { error: string } | {
@@ -93,26 +97,29 @@ export function preview(source: Flight, plan: Plan): Result {
     if (plan.laps !== 1 && plan.laps !== 6) return unsafe;
     // A radial correction permits departure anywhere in the orbit. Half an
     // ellipse later, the ship is tangent to the depot's orbit on the far side.
-    const portR = depotRadius + 4;
+    const rescue = !!plan.rescue;
+    const targetR = rescue ? podRadius : depotRadius;
+    const rate = Math.sqrt(MU / targetR ** 3);
+    const portR = targetR + (rescue ? -6 : 4);
     const r = radius(s), a = (r + portR) / 2;
     if (!impulse("Transfer", Math.sqrt(MU * (2 / r - 1 / a)))) return short;
     if (!coast(s, Math.PI * Math.sqrt(a ** 3 / MU))) return unsafe;
 
     // Match the passage of the moving port, leaving a 90 m hold point.
     // A longer phasing sequence lowers the required change in velocity.
-    const gap = (Math.atan2(s.y, s.x) + 90 / depotRadius - stationAngle(s.t) + 2 * tau) % tau;
+    const gap = (Math.atan2(s.y, s.x) + 90 / targetR - stationAngle(orbitTime(s), rescue) + 2 * tau) % tau;
     const duration = (plan.laps * tau + gap) / rate;
     const phaseA = Math.cbrt(MU * (duration / (plan.laps * tau)) ** 2);
     if (!impulse("Phase", Math.sqrt(MU * (2 / portR - 1 / phaseA)))) return short;
     if (!coast(s, duration)) return unsafe;
     if (!impulse("Match", rate * portR)) return short;
     if (s.fuel[s.stage] < consumption(s, 10)) return fail("Keep 10 m/s in reserve for docking. Try the six-lap route.");
-    const target = stationAngle(s.t) - 90 / depotRadius;
+    const target = stationAngle(orbitTime(s), rescue) - 90 / targetR;
     if (Math.hypot(s.x - portR * Math.cos(target), s.y - portR * Math.sin(target)) > .01)
       return fail("Missed the hold point. Advance the flight and try again.");
-    s.approach = { range: 90, offset: 4, closing: 0, docked: false };
+    s.approach = { range: 90, offset: portR - targetR, closing: 0, docked: false, ...(plan.rescue ? {rescue:plan.rescue} : {}) };
     pose(s);
-    log = "Kepler rendezvous · holding 90 m aft";
+    log = (rescue ? "Rescue pod" : "Kepler") + " · holding 90 m aft";
   }
   if (s.body !== "moon" && stable(s)) s.orbitEarned = true;
   s.mode = "manual";
@@ -122,10 +129,12 @@ export function preview(source: Flight, plan: Plan): Result {
 
 // Guided final approach uses a station-relative frame. Each input advances
 // one timed pulse. Reconstruct inertial state so release resumes normal flight.
-function pose(s: Flight) {
+export function pose(s: Flight) {
   const { range, offset, closing } = s.approach!;
-  const a = stationAngle(s.t) - range / depotRadius;
-  const r = depotRadius + offset, v = rate * r + closing;
+  const rescue = !!s.approach!.rescue;
+  const targetR = rescue ? podRadius : depotRadius;
+  const a = stationAngle(orbitTime(s), rescue) - range / targetR;
+  const r = targetR + offset, v = Math.sqrt(MU / targetR ** 3) * r + closing;
   s.x = r * Math.cos(a);
   s.y = r * Math.sin(a);
   s.vx = -v * Math.sin(a);
@@ -134,11 +143,19 @@ function pose(s: Flight) {
   s.maxAlt = Math.max(s.maxAlt, r - R);
 }
 
+export function distress(p: Program) {
+  return p.crew?.pilots.find(pilot=>pilot.status==="stranded")?.id ??
+    (p.fleet && !p.fleet.rescued ? "aurora" : undefined);
+}
+
 export function validNavigation(p: Program, f: Flight) {
   const validKg = (v: number) => Number.isFinite(v) && v >= 0 && v <= capacity;
   if (p.stationFuel !== undefined && !validKg(p.stationFuel)) return false;
   if (f.practiceStock !== undefined && (p.sortie !== "practice" || !validKg(f.practiceStock))) return false;
+  if (f.orbitEpoch !== undefined && (!Number.isFinite(f.orbitEpoch) || f.orbitEpoch < 0 || f.orbitEpoch > 1e14)) return false;
+  if (f.supplied !== undefined && typeof f.supplied !== "boolean") return false;
   const a = f.approach;
+  if (a?.rescue !== undefined && (!a.rescue || p.sortie==="practice" || a.rescue!==distress(p))) return false;
   if (a === undefined) return true;
   if (!a || f.status !== "flying" || f.body === "moon" || f.throttle !== 0 ||
       !f.orbitEarned || typeof a.docked !== "boolean" ||
@@ -154,6 +171,9 @@ export function validNavigation(p: Program, f: Flight) {
 export function command(p: Program, f: Flight, action: Command): { error: string } | { log: string } {
   const fail = (error: string) => ({ error });
   if (typeof action !== "string") {
+    if (action.kind==="meet" && action.rescue !== undefined &&
+        (!action.rescue || !p.paid || p.sortie==="practice" || distress(p)!==action.rescue))
+      return fail("That rescue signal is no longer active.");
     const plan = preview(f, action);
     if ("error" in plan) return plan;
     Object.assign(f, plan.flight);
@@ -163,7 +183,7 @@ export function command(p: Program, f: Flight, action: Command): { error: string
   const a = f.approach;
   if (!a || !validNavigation(p, f) || f.completion) return fail("No active approach.");
   if (action === "leave") {
-    const log = a.docked ? "Undocked from Kepler." : "Approach cancelled.";
+    const log = a.docked ? (a.rescue ? "Released rescue pod." : "Undocked from Kepler.") : "Approach cancelled.";
     // Spring release, independent of the active tank.
     a.closing = -.4;
     pose(f);
@@ -171,7 +191,7 @@ export function command(p: Program, f: Flight, action: Command): { error: string
     return { log };
   }
   if (action === "fill" || action === "supply") {
-    if (!a.docked) return fail("Dock before transferring fuel.");
+    if (!a.docked || a.rescue) return fail("Dock at Kepler before transferring fuel.");
     const stored = stock(p, f);
     if (action === "supply") {
       if (p.sortie === "practice" || p.propellant < 100 || capacity - stored < 1000)
@@ -197,7 +217,7 @@ export function command(p: Program, f: Flight, action: Command): { error: string
     Object.assign(next, { range: 0, docked: true, closing: 0 });
     dv = .4;
     seconds = 10;
-    log = "Kepler · docking clamps locked.";
+    log = a.rescue ? "Rescue pod secured." : "Kepler · docking clamps locked.";
   } else if (action === "up" || action === "down") {
     next.offset += action === "up" ? 2 : -2;
     if (Math.abs(next.offset) > 8) return fail("Trim limit reached.");

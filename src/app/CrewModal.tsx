@@ -231,7 +231,7 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
                           : "Ready"
                         : owned.status === "flying"
                           ? "In Flight"
-                          : "Stranded"}
+                          : owned.status === "stationed" ? "Meridian" : "Stranded"}
                     </span>
                   </div>
                   <div className="pilot-sub-row">
@@ -270,6 +270,8 @@ export function CrewModal({ mission: m }: { mission: ReturnType<typeof useMissio
                 </div>
               )}
 
+              {owned.status === "stationed" && <p>Transfer this pilot from More → Fleet.</p>}
+              {owned.status === "stranded" && <p>Intercept the pod from a paid flight in orbit, or pay for recovery below.</p>}
               {owned.status === "stranded" && (
                 <div className="pilot-card-actions">
                   <button

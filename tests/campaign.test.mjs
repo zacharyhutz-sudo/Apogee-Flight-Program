@@ -206,3 +206,44 @@ test("First Stable Orbit can refuel at Kepler without duplicating the campaign p
   prepare(p,"practice");
   assert.equal(p.stationFuel,previous+1000);
 });
+
+test("Pioneer Orbital stays berthed through the next lunar mission with its blueprint and propellant",async()=>{
+  const {fleetOrder}=await import("../src/program/fleet.ts");
+  const {rendezvous}=await import("./helpers/meridian.mjs");
+  let s=start();
+  claimChapter(s.program,0);
+  fly(s,"hop");fly(s,"recovery");claimChapter(s.program,1);
+  fly(s,"orbit");claimChapter(s.program,2);
+  delete s.flight.completion;
+  s.view="flight";
+  rendezvous(s);
+  const act=order=>{
+    const result=fleetOrder(s,order);
+    assert.ok(result.log,result.error);
+  };
+  act({kind:"build",part:"core"});
+  act({kind:"supply"});
+  const original=structuredClone(s.flight);
+  act({kind:"park"});
+  s=validate(s);
+  const p=s.program;
+  for (const k of ["bank","command"]){
+    const b=p.buildings.find(b=>b.kind===k);
+    assert.equal(upgrade(p,k,b),"");
+    completeFinishedUpgrades(p,b.upgradingUntilMs+1);
+  }
+  fly(s,"lunar_flyby");
+  assert.ok(fleetOrder(s,{kind:"resume",id:1}).error);
+  fly(s,"lunar_colony");
+  delete s.flight.completion;
+  s.view="site";
+  s=validate(s);
+  assert.ok(s.program.lunar.unlocked);
+  act({kind:"resume",id:1});
+  s=validate(s);
+  assert.deepEqual(s.flight.customStages,original.customStages);
+  assert.deepEqual(s.flight.blueprintParts,original.blueprintParts);
+  assert.deepEqual(s.flight.fuel,original.fuel);
+  assert.ok(s.program.lunar.unlocked);
+  assert.equal(settle(s.program,s.flight),"");
+});

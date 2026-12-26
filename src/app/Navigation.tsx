@@ -1,7 +1,8 @@
+import { FleetPanel, callsign } from "./FleetPanel";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Crosshair, Fuel, Orbit, Satellite } from "lucide-react";
 import { bodyParams, orbit, stagesOf, type Flight } from "../sim/flight";
-import { capacity, command, preview, stock, trainer, type Command, type NodeTime, type Plan } from "../sim/navigation";
+import { capacity, command, distress, preview, stock, trainer, type Command, type NodeTime, type Plan } from "../sim/navigation";
 import { clock } from "./FlightReview";
 import type { useMission } from "./useMission";
 import "./navigation.css";
@@ -9,9 +10,9 @@ import "./navigation.css";
 const kg = (n:number) => n.toLocaleString("en-US",{maximumFractionDigits:1})+" kg";
 const km = (n:number) => Number.isFinite(n) ? (n/1000).toFixed(1)+" km" : "Escape";
 
-function Port({approach:a}: {approach?: Flight["approach"]}) {
+function Port({approach:a, pod}: {approach?: Flight["approach"]; pod?:boolean}) {
   const gap = a ? 2 * a.range : 155;
-  return <svg className="port" viewBox="0 0 340 142" role="img" aria-label={a?.docked?"Docked at Kepler":"Approaching Kepler from the left"}>
+  return <svg className="port" viewBox="0 0 340 142" role="img" aria-label={pod?"Rescue capsule":a?.docked?"Docked at Kepler":"Approaching Kepler from the left"}>
     <defs>
       <linearGradient id="horizon" x2="0" y2="1">
         <stop stopColor="#aeefff"/><stop offset=".09" stopColor="#3889b9"/><stop offset="1" stopColor="#0d294b"/>
@@ -24,7 +25,13 @@ function Port({approach:a}: {approach?: Flight["approach"]}) {
     <circle cx="45" cy="705" r="588" fill="url(#horizon)"/>
     <path d="M0 130l44 -5 30 3 12 5 25 -2 48 9H84l-33 -5z" fill="#7fdcce" opacity=".38"/>
     <path d="M46 70H244" stroke="#60e6ce" strokeDasharray="4 5"/>
-    <g transform="translate(244 70)" shapeRendering="crispEdges">
+    {pod?<g transform="translate(244 70)">
+      <path fill="#8796aa" d="M0-7H10V7H0zM8-13H18L41-29H54V29H41L18 13H8Z"/>
+      <path fill="#f4e9d7" d="M8-13H18L41-29H54V6H8Z"/>
+      <path fill="#bd583e" d="M45-30H55V30H45ZM23-2H29V-8H35V-2H41V4H35V10H29V4H23Z"/>
+      <path fill="none" stroke="#ff9464" strokeWidth="2" d="M60-13Q74 0 60 13M67-20Q89 0 67 20"/>
+      <path d="M0-9V9" stroke={a?.offset?"#ffb664":"#6bffda"} strokeWidth="4"/>
+    </g>:<g transform="translate(244 70)" shapeRendering="crispEdges">
       <path fill="#8eacbe" d="M0-6h20v12H0zM42-58h6V58h-6zM65-50h6V50h-6z"/>
       {[-58,16].map(y=><g key={y} transform={`translate(0 ${y})`}>
         <path d="M28 0H60V42H28zM65 6H81V36H65z" fill="url(#cells)" stroke="#95b0c8"/>
@@ -35,7 +42,7 @@ function Port({approach:a}: {approach?: Flight["approach"]}) {
       <path d="M28-16h5v32h-5zM54-16h5v32h-5z" fill="#eb9d50"/>
       <path d="M38-8H50V0H38zM70-6h6v5h-6z" fill="#183653"/>
       <path d="M0-9V9" stroke={a?.offset?"#ffb664":"#6bffda"} strokeWidth="4"/>
-    </g>
+    </g>}
     <g className="tender" style={{transform:`translate(${244-gap}px,${70-6*(a?.offset??0)}px)`}}>
       <path fill="#a0b3c6" d="M-50-9l10 4V5l-10 4zM-39-17h16v34h-16z"/>
       <path fill="#547fbb" d="M-38-16h14v32h-14z"/>
@@ -44,7 +51,7 @@ function Port({approach:a}: {approach?: Flight["approach"]}) {
       <path fill="#ffa550" d="M-36-8h5V8h-5zM-5-5h4V5h-4z"/>
       <rect x="-23" y="-5" width="6" height="4" fill="#173552"/>
     </g>
-    <text x="12" y="18" fill="#a6d5fa" fontSize="10" letterSpacing="2">{a?.docked?"HARD DOCK":a?"PORT 01":"KEPLER  /  90 KM"}</text>
+    <text x="12" y="18" fill="#a6d5fa" fontSize="10" letterSpacing="2">{a?.docked?"HARD DOCK":a?"PORT 01":pod?"SOS  /  115 KM":"KEPLER  /  90 KM"}</text>
   </svg>;
 }
 
@@ -68,11 +75,15 @@ function Projection({f,next}: {f: Flight; next?: Flight}) {
   </div>;
 }
 
-export function Navigation({mission:m,training=false,close}: {mission:ReturnType<typeof useMission>; training?:boolean; close:()=>void}) {
+export function Navigation({mission:m,training=false,initialRescue=false,close}: {initialRescue?:boolean; mission:ReturnType<typeof useMission>; training?:boolean; close:()=>void}) {
   const live=m.mission.flight;
   const [sim,reset]=useState(trainer);
   const practice=training || live.status!=="flying";
   const f=practice ? sim : live, p=m.mission.program, a=f.approach;
+  const [showFleet,fleet]=useState(false);
+  const [respond,sos]=useState(initialRescue);
+  const signal=!practice && p.paid && f.body!=="moon" ? distress(p) : undefined;
+  const rescue=respond ? signal : undefined;
   const [meet,tab]=useState(f.body!=="moon");
   const [laps,setLaps]=useState<1|6>(6);
   const [at,node]=useState<NodeTime>("Now");
@@ -83,8 +94,8 @@ export function Navigation({mission:m,training=false,close}: {mission:ReturnType
   useLayoutEffect(()=>{
     const dialog=panel.current?.closest("dialog");
     if (dialog) dialog.scrollTop=0;
-  },[meet,!!a,a?.docked,finished]);
-  const plan:Plan=meet?{kind:"meet",laps}:{kind:"burn",at,along,radial,circular};
+  },[meet,!!a,a?.docked,finished,showFleet]);
+  const plan:Plan=meet?{kind:"meet",laps,rescue}:{kind:"burn",at,along,radial,circular};
   const quote=preview(f,plan);
   const available=practice ? f.practiceStock??capacity : stock(p,f);
   const max=stagesOf(f)[f.stage].fuel, tank=f.fuel[f.stage];
@@ -103,19 +114,34 @@ export function Navigation({mission:m,training=false,close}: {mission:ReturnType
       tangent(0); out(0); circle(false); node("Now");
     }
   }
+  function recover() {
+    const result=m.manageFleet({kind:"rescue"});
+    if ("error" in result) {say(result.error);return}
+    sos(false); say(result.log);
+    const dialog=panel.current?.closest("dialog");
+    if(dialog) dialog.scrollTop=0;
+  }
+  if(showFleet && a?.docked && !a.rescue && !practice)
+    return <FleetPanel m={m} close={close} back={()=>fleet(false)}/>;
   const tip=a && (a.offset ? "Trim "+(a.offset>0?"down":"up")+" to align the ship with the green line."
     :a.range===2?"Aligned. Engage the docking clamps."
     :a.range>22?"Use fast pulses until the gap is 22 m or less.":"Switch to slow pulses. Dock at 2 m or closer.");
   return <section ref={panel} className="nav-console">
     <header><span>{practice?"Practice · no save":p.sortie==="practice"?"Free flight":"Mission"} </span>
       <span>T+ {clock(f.t)}</span></header>
+    {message && !finished && <small role="status">{message}</small>}
     {finished ? <>
       <Port/><strong>Practice complete</strong><p>You undocked with {kg(tank)}. Fly a stable Earth orbit and open Plan on the map to visit Kepler on a mission.</p>
       <button className="primary" onClick={close}>Finish practice</button>
     </> : a ? <>
-      <Port approach={a}/>
-      {a.docked ? <>
+      <Port approach={a} pod={!!a.rescue}/>
+      {a.docked && a.rescue ? <>
+        <strong>Pod secured · {callsign(a.rescue)}</strong>
+        <p>{a.rescue==="aurora"?"Send the survey crew home for 600 C and 20 RD.":"The return capsule brings this pilot back to Earth without a recovery fee."}</p>
+        <button className="primary" onClick={recover}>Send crew home</button>
+      </> : a.docked ? <>
         <strong>Docked at Kepler</strong>
+        {!practice && p.paid && <button onClick={()=>fleet(true)}>{p.fleet?"Fleet · Meridian Station":"Fleet · Build Meridian"}</button>}
         {([["Active stage",tank,max],["Kepler depot",available,capacity]] as const).map(([label,value,total])=>
           <label key={label}>{label}<b>{kg(value)} / {kg(total)}</b>
             <progress aria-label={label} value={value} max={total}/></label>)}
@@ -145,9 +171,13 @@ export function Navigation({mission:m,training=false,close}: {mission:ReturnType
         <button aria-pressed={meet} onClick={()=>{tab(true);say("")}}><Satellite size={16}/>Rendezvous</button>
       </div>
       {meet ? <>
-        <Port/>
-        <header><strong>Kepler depot</strong><span>{kg(available)} stored</span></header>
-        <p>Match the orbit, then pilot the last 90 m.</p>
+        <Port pod={!!rescue}/>
+        {signal && <button className="signal" aria-pressed={!!rescue} onClick={()=>{sos(!respond);say("")}}>
+          {rescue?"Target Kepler instead":"SOS · Rescue "+callsign(signal)+" at 115 km"}</button>}
+        {rescue ? <><header><strong>{callsign(rescue)} · Rescue</strong><span>115 km</span></header>
+          <p>Match the pod and dock to send the crew home. No fuel is available at the pod.</p></> :
+          <><header><strong>Kepler depot</strong><span>{kg(available)} stored</span></header>
+          <p>Match the orbit, then pilot the last 90 m.</p></>}
         <div className="nav-row">{([1,6] as const).map(n=>
           <button key={n} aria-pressed={laps===n} onClick={()=>{setLaps(n);say("")}}>{n===1?"1 lap · Fast":"6 laps · Economy"}</button>)}</div>
       </> : <>
@@ -164,11 +194,10 @@ export function Navigation({mission:m,training=false,close}: {mission:ReturnType
           <span>Δv<b>{quote.dv.toFixed(1)} m/s</b></span><span>Fuel<b>{kg(quote.fuel)}</b></span><span>Time<b>{clock(quote.seconds)}</b></span>
         </div>
         {meet && <small>{quote.burns.map(b=>b.label+" "+Math.round(b.dv)).join(" · ")} m/s</small>}
-        <button className="primary" onClick={()=>run(plan)}>{meet?"Fly rendezvous":"Execute burn"}</button>
+        <button className="primary" onClick={()=>run(plan)}>{meet?(rescue?"Intercept rescue pod":"Fly rendezvous"):"Execute burn"}</button>
         <small>Instant burns · throttle cuts to zero</small>
       </>}
       {practice && <p>Practice starts at 60 km. Your flight and funds are safe.</p>}
     </>}
-    {message && !finished && <small role="status">{message}</small>}
   </section>;
 }

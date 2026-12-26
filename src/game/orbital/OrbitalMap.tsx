@@ -1,4 +1,6 @@
-import { depotRadius, stationAngle } from "../../sim/navigation";
+import { satellite } from "../../program/fleet";
+import type { Program } from "../../program/program";
+import { depotRadius, stationAngle, distress, orbitTime, podRadius } from "../../sim/navigation";
 import { createPortal } from "react-dom";
 import { visibleDisc } from "./visibleDisc";
 import { boundary, mapScale, type Camera } from "../flightCamera";
@@ -20,13 +22,15 @@ import { Plus, Minus, LocateFixed, Globe, Lock, Radar, Moon } from "lucide-react
 type MapFocus = "body" | "ship" | "moon";
 
 export function OrbitalMap({
-  s,
+  s, program,
   trackingLevel = 1,
-  onNavigate, onApsis, onOpenFlight, entry, camera, toolbar,
+  onRescue, onNavigate, onApsis, onOpenFlight, entry, camera, toolbar,
 }: {
   s: Flight;
+  program: Program;
   trackingLevel?: number;
   toolbar: HTMLElement | null;
+  onRescue: () => void;
   onNavigate: () => void;
   onApsis: (target:"Ap"|"Pe")=>void;
   onOpenFlight: () => void;
@@ -158,7 +162,8 @@ export function OrbitalMap({
   }
 
   const [cx, cy] = point(s.x, s.y);
-  const station = stationAngle(s.t);
+  const station = stationAngle(orbitTime(s));
+  const fleet=program.fleet;
   const [kx,ky] = point(depotRadius*Math.cos(station),depotRadius*Math.sin(station));
   function startDrag(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0) return;
@@ -390,6 +395,29 @@ export function OrbitalMap({
             </g>
           );
         })()}
+        {!isMoon && fleet && fleet.sats.map((_,i)=>{
+          const {angle:a,r,left}=satellite(fleet,i);
+          if(r*scale>renderLimit) return null;
+          const [x,y]=point(r*Math.cos(a),r*Math.sin(a));
+          return <g key={i} pointerEvents="none">
+            <circle cx={ox} cy={oy} r={r*scale} fill="none" stroke="#97abec" strokeWidth=".7" opacity=".38" strokeDasharray="2 6"/>
+            <g transform={`translate(${x} ${y}) rotate(${-angle})`}>
+              <title>Survey {i+1} · {left?"Mapping":"Online"}</title>
+              <path d="M-9-3h6v6h-6zM3-3h6v6H3z" fill="#87baff"/><rect x="-2" y="-4" width="4" height="8" fill="#fff1c6"/>
+              <text y="-10" textAnchor="middle">S{i+1}</text>
+            </g>
+          </g>;
+        })}
+        {!isMoon && program.paid && distress(program) && podRadius*scale<=renderLimit && (()=>{
+          const theta=stationAngle(orbitTime(s),true);
+          const [px,py]=point(podRadius*Math.cos(theta),podRadius*Math.sin(theta));
+          return <g transform={`translate(${px} ${py}) rotate(${-angle})`} style={{cursor:"pointer"}}
+            onPointerDown={e=>e.stopPropagation()} onClick={onRescue}>
+            <title>Intercept distress pod</title>
+            <circle r="12" stroke="#ff986b" fill="#421e2c"/><path d="M-5 0H5M0-5V5" stroke="#ffb68a" strokeWidth="3"/>
+            <text y="-17" textAnchor="middle">SOS</text>
+          </g>;
+        })()}
         {!isMoon && depotRadius*scale <= renderLimit && <g>
           <circle cx={ox} cy={oy} r={depotRadius*scale} stroke="#fcc577" opacity=".45" strokeDasharray="3 6" fill="none"/>
           <g transform={`translate(${kx} ${ky}) rotate(${-angle})`} style={{cursor:"pointer"}}
@@ -398,7 +426,8 @@ export function OrbitalMap({
             <circle r="17" fill="#081326" opacity=".8"/>
             <path fill="#639fff" stroke="#aedbff" d="M-12-4h7v8h-7zM5-4h7v8H5z"/>
             <path fill="#ffc06b" d="M-3-7h6v14h-6zM-6-1H6v2H-6z"/>
-            <text textAnchor="middle" y="26">KEPLER</text>
+            {fleet?.ships.map((ship,i)=><path key={ship.id} transform={`translate(${i*8-8} -14)`} d="M-2 4V-3L0-6 2-3V4Z" fill="#f4e8c7"/>)}
+            <text textAnchor="middle" y="26">{fleet?"MERIDIAN":"KEPLER"}</text>
           </g>
         </g>}
         <path
