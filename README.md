@@ -2,6 +2,17 @@
 
 See [Game design and roadmap](GAME_DESIGN.md) for current direction.
 
+## Orbital operations · Phase 23
+
+Open **More → Docking practice** on Earth to start in a 60 km training orbit. Practice is temporary and leaves your saved flight, depot and program funds alone. In flight, use **Plan** on the orbital map or **Mission menu → Orbital operations**. First Stable Orbit also offers a direct rendezvous after the payout.
+
+- **Maneuver** lets you burn now, at apoapsis or at periapsis. Adjust speed along the orbit and radially outward, or choose Circularize. The teal orbit shows your starting path. Gold shows the result. Executing a plan cuts throttle and leaves the flight paused. Use Resume to return to manual flight.
+- **Rendezvous** targets Kepler, a moving depot in a 90 km prograde Earth orbit. Start in a stable prograde orbit above 30.5 km. Compare the one-lap and six-lap routes before committing. A transfer ellipse, phasing orbits and a final velocity match bring you to a hold 90 m behind the depot.
+- **Docking** advances on your commands. Trim down twice to center the ship. Four fast pulses bring you to 10 m. Two slow pulses bring you to 2 m at 0.2 m/s. Dock, transfer fuel and undock. Break off at any time before capture. Closing the game during a mission preserves the approach.
+- **Fuel** goes to the active stage, up to its tank capacity. Kepler starts with 6,000 kg per program. While docked, send 1,000 kg from Earth for 100 propellant when the depot has room. Free flights have independent supplies. The lunar logistics depot is separate.
+
+The planner models instantaneous changes in velocity with active-stage mass and specific impulse. Coasts advance the flight clock without accelerating the base economy. Earth plans keep periapsis above 30.5 km and apoapsis at or below 600 km. Lunar plans stay above 500 m and inside the Moon's sphere of influence. Atmospheric entry and deep-space departures still use manual flight.
+
 ## Space Program · Phase 22
 
 Open **Program** on the Earth range, or **Colony progress and crew → Space Program** on the Moon. You can fly any available mission in any order. The ten chapters give you a route through the game. Use **Flight museum** to revisit milestones, and collect the chapter grants once per save. Older saves keep their progress and designs. The hangar adds the new craft once if there is room.

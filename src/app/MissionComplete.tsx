@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import {Patch} from "./Patch";
-import {speed} from "../sim/flight";
+import {speed,stable} from "../sim/flight";
 import type { Flight } from "../sim/flight";
 
-export function MissionComplete({ flight, choose, landing }: { landing:boolean; flight: Flight; choose: (base: boolean) => void }) {
+export function MissionComplete({ flight, choose, landing, navigate }: { navigate: () => void; landing:boolean; flight: Flight; choose: (base: boolean) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -25,9 +25,13 @@ export function MissionComplete({ flight, choose, landing }: { landing:boolean; 
         {flight.launchOrigin!=="moon" && <span>Peak altitude<b>{(flight.maxAlt/1000).toFixed(1)} km</b></span>}
         <span>Speed<b>{Math.round(speed(flight))} m/s</b></span>
       </div>
+      {flight.approach ? <button className="primary" onClick={navigate}>Continue at Kepler</button> : <>
       <button className={reward.name==="Atmospheric Sounding"?"":"primary"} onClick={() => choose(false)}>{landing ? "Visit lunar outpost" : flight.status === "flying" ? "Continue flying" :
         flight.status === "landed" ? "View landing site" : "View flight result"}</button>
+      {flight.status==="flying" && flight.body!=="moon" && stable(flight) &&
+        <button onClick={navigate}>Rendezvous with Kepler</button>}
       <button className={reward.name==="Atmospheric Sounding"?"primary":""} onClick={() => choose(true)}>Return to base</button>
+      </>}
       <small>{flight.launchOrigin === "moon" ? "Lunar Base" : "Earth Base"}</small>
     </section>
   </dialog>;

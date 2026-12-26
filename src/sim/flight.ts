@@ -93,6 +93,8 @@ export interface Debris {
 }
 
 export interface Flight {
+  approach?: { range: number; offset: number; closing: number; docked: boolean };
+  practiceStock?: number;
   launchOrigin?: Body;
   completion?: { grant?: number; name: string; credits: number; research: number };
   x: number;

@@ -1,3 +1,4 @@
+import { depotRadius, stationAngle } from "../../sim/navigation";
 import { createPortal } from "react-dom";
 import { visibleDisc } from "./visibleDisc";
 import { boundary, mapScale, type Camera } from "../flightCamera";
@@ -21,11 +22,12 @@ type MapFocus = "body" | "ship" | "moon";
 export function OrbitalMap({
   s,
   trackingLevel = 1,
-  onApsis, onOpenFlight, entry, camera, toolbar,
+  onNavigate, onApsis, onOpenFlight, entry, camera, toolbar,
 }: {
   s: Flight;
   trackingLevel?: number;
   toolbar: HTMLElement | null;
+  onNavigate: () => void;
   onApsis: (target:"Ap"|"Pe")=>void;
   onOpenFlight: () => void;
   entry: number | null;
@@ -156,6 +158,8 @@ export function OrbitalMap({
   }
 
   const [cx, cy] = point(s.x, s.y);
+  const station = stationAngle(s.t);
+  const [kx,ky] = point(depotRadius*Math.cos(station),depotRadius*Math.sin(station));
   function startDrag(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -386,6 +390,17 @@ export function OrbitalMap({
             </g>
           );
         })()}
+        {!isMoon && depotRadius*scale <= renderLimit && <g>
+          <circle cx={ox} cy={oy} r={depotRadius*scale} stroke="#fcc577" opacity=".45" strokeDasharray="3 6" fill="none"/>
+          <g transform={`translate(${kx} ${ky}) rotate(${-angle})`} style={{cursor:"pointer"}}
+            onPointerDown={e=>e.stopPropagation()} onClick={onNavigate}>
+            <title>Kepler fuel depot · 90 km</title>
+            <circle r="17" fill="#081326" opacity=".8"/>
+            <path fill="#639fff" stroke="#aedbff" d="M-12-4h7v8h-7zM5-4h7v8H5z"/>
+            <path fill="#ffc06b" d="M-3-7h6v14h-6zM-6-1H6v2H-6z"/>
+            <text textAnchor="middle" y="26">KEPLER</text>
+          </g>
+        </g>}
         <path
           opacity={1 - blend * 0.8}
           d={pts.join(" ")}
@@ -432,6 +447,7 @@ export function OrbitalMap({
       </svg>
 
       {toolbar && createPortal(<>
+      <button className="map-nav" onClick={onNavigate} aria-label="Orbital operations"><Radar size={17}/>Plan</button>
       <div className="map-readouts">
       <span className="map-selection">{focusLabel} · {zoom.toFixed(1)}×</span>
       <div

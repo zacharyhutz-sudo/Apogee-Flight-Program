@@ -1,3 +1,4 @@
+import { Navigation } from "./Navigation";
 import { Academy, FlightReview, clock } from "./FlightReview";
 import {Countdown, Preferences, useFlightFeedback, wantsCountdown} from "./Feedback";
 import {Attitude, OrbitTools} from "./Instruments";
@@ -93,8 +94,9 @@ export default function App() {
     s = m.vessel.current,
     active = m.mission.view === "flight",
     o = orbit(s);
-  const [dialog, D] = useState(""),
+  const [panel, D] = useState(""),
     [error, E] = useState("");
+  const dialog = s.approach ? "navigation" : panel;
   useFlightFeedback(s);
   const [apsis,selectApsis] = useState<"Ap"|"Pe"|null>(null);
   const [steerDir, setSteerDir] = useState<-1 | 0 | 1>(0);
@@ -544,7 +546,7 @@ export default function App() {
         </div>
         {(!active || mapVisited) && <div className={"orbital-layer" + (active ? " leaving" : "")}
           hidden={active && !fading} aria-hidden={active} inert={active}>
-          <OrbitalMap onApsis={point=>{selectApsis(point);D("warp");}} key={mapKey} toolbar={active ? null : toolbar} s={s} entry={mapEntry} camera={mapCam} trackingLevel={trackingLevel}
+          <OrbitalMap onNavigate={()=>open("navigation")} onApsis={point=>{selectApsis(point);D("warp");}} key={mapKey} toolbar={active ? null : toolbar} s={s} entry={mapEntry} camera={mapCam} trackingLevel={trackingLevel}
             onOpenFlight={() => { rocketCam.current?.setZoom?.(0.32); toggleView(false); }} />
         </div>}
         <div className="shade" aria-hidden="true" />
@@ -869,15 +871,17 @@ export default function App() {
           <button className="visit-moon-landing" onClick={m.openLunar}>Moon outpost · Visit base</button>}
       </main>
 
-      {s.completion && <MissionComplete landing={s.body==="moon" && s.status==="landed"} flight={s} choose={base => { D(""); m.finishCompletion(base); }} />}
+      {s.completion && <MissionComplete navigate={()=>{m.finishCompletion(false,true);D("navigation")}} landing={s.body==="moon" && s.status==="landed"} flight={s} choose={base => { D(""); m.finishCompletion(base); }} />}
       {dialog && !s.completion && (
         <Dialog
+          locked={!!s.approach}
           tone={["reset", "import", "stage"].includes(dialog) ? "warning" : undefined}
           title={
             {
               countdown:"Launch sequence",
               loss:"Flight debrief",
               menu: "Mission menu",
+              navigation: "Orbital operations",
               plan: "Flight plan",
               log: "Event log",
               "sounding-report": "Sounding report",
@@ -892,6 +896,7 @@ export default function App() {
           }
           close={() => D("")}
         >
+          {dialog==="navigation" && <Navigation mission={m} close={()=>D("")}/>}
           {dialog==="countdown" && <Countdown cancel={()=>D("")} launch={()=>{D("");if(pad && inFlight)m.launch();}}/>}
           {dialog==="loss" && <section className="loss-card">
             <h3>Vehicle lost · T+ {clock(s.t)}</h3>
@@ -927,6 +932,7 @@ export default function App() {
                   Workshop
                 </button>
                 {[
+                  [Orbit, "Orbital operations", "navigation"],
                   [Flag, "Flight plan", "plan"],
                   [List, "Event log", "log"],
                   [BookOpen, "Flight academy", "academy"],
@@ -1010,6 +1016,7 @@ export default function App() {
           {dialog === "warp" && (
             <>
               {flying && !canChuteWarp(s) && <OrbitTools s={s} paused={m.paused} selected={apsis} go={point=>{m.warpTo(point);D("")}}/>}
+              {flying && !canChuteWarp(s) && <button onClick={()=>open("navigation")}><Orbit size={16}/>Orbital operations</button>}
               <div className="rates">
                 {(canChuteWarp(s) ? [1, 3] : [1, 5, 20, 100, 500]).map((n) => (
                   <button
@@ -1219,7 +1226,7 @@ export default function App() {
               </button>
             </>
           )}
-          {flying && m.paused && (
+          {flying && m.paused && dialog!=="navigation" && (
             <p className="pause-note">Flight paused. Tap ▶ to resume.</p>
           )}
           {error && (
@@ -1227,7 +1234,7 @@ export default function App() {
               {error}
             </p>
           )}
-          {dialog !== "countdown" && <button className="close-bottom" onClick={() => D("")}>
+          {dialog !== "countdown" && dialog !== "navigation" && <button className="close-bottom" onClick={() => D("")}>
             {["stage", "reset", "import"].includes(dialog) ? "Cancel" : "Close"}
           </button>}
         </Dialog>

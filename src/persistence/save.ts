@@ -1,3 +1,4 @@
+import { validNavigation } from "../sim/navigation.ts";
 import { recordCampaign, validCampaign } from "../program/campaign.ts";
 import { validFrontier } from "../program/expeditions.ts";
 import { moonDuty } from "../program/pilots.ts";
@@ -375,7 +376,8 @@ export function validate(raw: unknown): Snapshot {
     }
     if (!record(pObj.contractCooldowns)) pObj.contractCooldowns = {};
   }
-  if (!validProgram(program, f)) return invalid();
+  if (!validProgram(program, f) || !validNavigation(program, f)) return invalid();
+  if (f.approach && !["flight", "map"].includes(String(raw.view))) return invalid();
   const lunar = program.lunar;
   if (!record(lunar) || typeof lunar.unlocked !== "boolean" ||
     ![lunar.exoticOre, lunar.waterIce, lunar.propellant].every(v => num(v, 0, Number.MAX_VALUE)) ||

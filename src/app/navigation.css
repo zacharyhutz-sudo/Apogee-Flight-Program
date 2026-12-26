@@ -1,0 +1,47 @@
+dialog:has(.nav-console) { width:min(425px,calc(100vw - 18px)); padding:0 14px 10px; background:linear-gradient(165deg,#1b334a,#0a1626); }
+.nav-console { display:grid; gap:10px; color:#edf7ff; font:600 15px/1.3 var(--font-ui); }
+.nav-console header,.nav-console label { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; }
+.nav-console header,.nav-console small,.nav-console label b,.nav-data b,.prediction b { font:500 12px/1.4 var(--font-mono); }
+.nav-console header {color:#77e3d1}
+.nav-console strong {font:700 20px/1.1 var(--font-ui);color:#f7fbff}
+.nav-console small { color:#b7cde3; font-size:11px }
+.nav-console p { margin:0; color:#d4e5f3; }
+.nav-console button { font:700 14px/1.1 var(--font-ui); padding:5px; }
+.nav-console button:not(.primary) { background:#1c344e; border:1px solid #415f79; }
+.nav-console button[aria-pressed=true] { color:#91ffea; border-color:#69dac4; background:#17444e; }
+.nav-console button:disabled {opacity:.48}
+.nav-console input,.nav-console progress {accent-color:#68e3c9; width:100%; margin:0; height:28px}
+.nav-console progress { height:12px; }
+.nav-console [role=status] {color:#ffce8c}
+.nav-console .port,.prediction {width:100%; background:linear-gradient(#060d1c,#0d253d); border:1px solid #416381; border-radius:10px; font-family:var(--font-mono)}
+.nav-console .tender { transition:transform .35s ease-out }
+.prediction {display:flex; gap:14px; align-items:center; padding:6px}
+.prediction svg { width:43%; max-height:132px; }
+.prediction b {display:block;color:#ffcf84;font-size:15px}
+.nav-data,.nav-row {display:flex;gap:6px}
+.nav-data { padding:10px 4px; background:#091725; border-radius:8px; text-align:center; color:#a9c6df; font-size:13px }
+.nav-data b {display:block;color:#f0f8ff}
+.nav-data span,.nav-row button {flex:1}
+.camera-row .map-nav {gap:0; font-size:11px; color:#8bf8df;}
+@media(max-width:385px),(max-height:510px) and (orientation:landscape) {
+  .camera-row:has(.map-nav) .map-readouts {display:none}
+  .camera-row:has(.map-nav) {justify-content:space-between}
+  .nav-console button {font-size:13px}
+}
+@media(max-height:520px) and (orientation:landscape) {
+  dialog:has(.nav-console) {width:min(740px,97vw)}
+  .nav-console {grid-template-columns:1fr 1fr; align-items:center;gap:6px 12px}
+  .nav-console header:first-child {grid-column:1/-1}
+  .nav-console .port,.nav-console .prediction {grid-row:span 3}
+}
+@media(prefers-reduced-motion:reduce){.nav-console .tender{transition:none}}
+
+@media(max-height:660px) {
+  dialog:has(.nav-console) .dialog-head { margin-bottom:5px; padding-block:3px; }
+  dialog:has(.nav-console) .dialog-head h2 {font-size:15px}
+  .nav-console {gap:5px}
+  .nav-console .nav-data {padding:4px 2px}
+  .nav-console .port {max-height:100px}
+  .nav-console p {font-size:13px;line-height:1.3}
+  .nav-console .prediction svg {max-height:86px}
+}

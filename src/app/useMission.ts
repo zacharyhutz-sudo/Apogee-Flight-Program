@@ -1,3 +1,4 @@
+import { command, type Command } from "../sim/navigation";
 import { recordCampaign, claimChapter } from "../program/campaign";
 import { expedition, type ExpeditionAction } from "../program/expeditions";
 import { recordFlight } from "../sim/recorder";
@@ -496,12 +497,29 @@ export function useMission() {
     }
   }
 
-  function finishCompletion(toBase: boolean) {
+  function navigate(action: Command) {
+    const f = vessel.current, data = mission.current;
+    if (!ready.current || !paused.current) return { error: "Pause your flight first." };
+    const result = command(data.program, f, action);
+    if ("error" in result) return result;
+    rate.current = 1;
+    stopAt.current = null;
+    log(result.log);
+    const reward = settle(data.program, f);
+    if (reward) log(reward);
+    recordFlight(data.trace ??= [], f, true);
+    setNotice("");
+    save();
+    refresh();
+    return result;
+  }
+
+  function finishCompletion(toBase: boolean, navigateNext = false) {
     const s = vessel.current;
     if (!s.completion) return;
     delete s.completion;
     rate.current = 1;
-    paused.current = toBase && s.status === "flying";
+    paused.current = (toBase || navigateNext) && s.status === "flying";
     if (!toBase && s.body==="moon" && s.status==="landed" && mission.current.program.lunar.unlocked) {
       mission.current.view = "lunar";
       setPendingContract(null);
@@ -516,7 +534,7 @@ export function useMission() {
   }
 
   function togglePause() {
-    if (vessel.current.completion) return;
+    if (vessel.current.approach || vessel.current.completion) return;
     if (vessel.current.status !== "flying") return;
     paused.current = !paused.current;
     if (paused.current) recordFlight(mission.current.trace ??= [], vessel.current, true);
@@ -839,7 +857,7 @@ export function useMission() {
         id = requestAnimationFrame(frame);
         return;
       }
-      if (!paused.current && s.status === "flying") {
+      if (!paused.current && !s.approach && s.status === "flying") {
         const prevFuel = s.fuel[s.stage],
           wasOrbit = s.orbitEarned,
           wasAlt = s.maxAlt;
@@ -1050,6 +1068,7 @@ export function useMission() {
     paused: paused.current,
     rate: rate.current,
     change,
+    navigate,
     collectFacility,
     updateTutorial,
     claim(i:number) {

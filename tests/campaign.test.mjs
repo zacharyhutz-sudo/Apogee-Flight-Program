@@ -167,3 +167,42 @@ test("Milo switches to braking and chute cues and respects mute",()=>{
   assert.equal(flightPrompt(s,false),null);
   assert.equal(validate(s).program.campaign.quiet,true);
 });
+
+test("First Stable Orbit can refuel at Kepler without duplicating the campaign payout",async()=>{
+  const {command,stock}=await import("../src/sim/navigation.ts");
+  let s=start();
+  claimChapter(s.program,0);
+  fly(s,"hop"); fly(s,"recovery"); claimChapter(s.program,1);
+  fly(s,"orbit");
+  delete s.flight.completion;
+  s.view="flight";
+  const go=input=>{
+    const result=command(s.program,s.flight,input);
+    assert.ok(result.log,result.error);
+    assert.equal(settle(s.program,s.flight),"");
+  };
+  const credits=s.program.credits;
+  go({kind:"meet",laps:6});
+  for (const input of ["down","down","fast","fast","fast","fast","slow","slow","dock"]) go(input);
+  s=validate(s);
+  const p=s.program, f=s.flight;
+  const kg=f.fuel[1], stored=stock(p,f);
+  go("fill");
+  assert.ok(Math.abs(p.stationFuel+f.fuel[1]-stored-kg)<1e-6);
+  assert.equal(f.fuel[1],stagesOf(f)[1].fuel);
+  assert.equal(p.credits,credits);
+  const propellant=p.propellant;
+  p.propellant=99;
+  assert.ok(command(p,f,"supply").error);
+  p.propellant=Math.max(100,propellant);
+  const balance=p.propellant;
+  const previous=p.stationFuel;
+  go("supply");
+  assert.equal(p.propellant,balance-100);
+  assert.equal(p.stationFuel,previous+1000);
+  assert.equal(validate(s).program.stationFuel,p.stationFuel);
+  go("leave");
+  assert.equal(p.completed.orbit,1);
+  prepare(p,"practice");
+  assert.equal(p.stationFuel,previous+1000);
+});

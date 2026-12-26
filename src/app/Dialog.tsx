@@ -3,9 +3,11 @@ import { X } from "lucide-react";
 export function Dialog({
   title,
   children,
+  locked,
   tone,
   close,
 }: {
+  locked?: boolean;
   title: string;
   children: ReactNode;
   tone?: "warning";
@@ -22,16 +24,16 @@ export function Dialog({
       ref={ref}
       aria-label={title}
       data-tone={tone}
-      onCancel={close}
+      onCancel={e => { e.preventDefault(); if (!locked) close(); }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (!locked && e.target === e.currentTarget) close();
       }}
     >
       <div className="dialog-head">
         <h2>{title}</h2>
-        <button aria-label="Close dialog" onClick={close}>
+        {!locked && <button aria-label="Close dialog" onClick={close}>
           <X size={18} />
-        </button>
+        </button>}
       </div>
       {children}
     </dialog>

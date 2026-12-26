@@ -462,6 +462,7 @@ export const NOVA_EXCHANGE_UNITS = 1000;
 export const NOVA_BOOST_MINUTES = 10;
 
 export interface EconomyState {
+  stationFuel?: number;
   campaign?: { earned: number[]; claimed: number[]; quiet?: boolean };
   // Spendable grants above ordinary storage never increase production capacity.
   protectedCredits?: number;
