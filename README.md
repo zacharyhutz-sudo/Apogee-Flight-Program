@@ -2,6 +2,18 @@
 
 See [Game design and roadmap](GAME_DESIGN.md) for current direction.
 
+## Planetary exploration · Phase 25
+
+**First drive.** Open **Moon → Rover → Deploy rover**. Tap a colored site to preview the route and its battery cost, choose **Drive**, then **Collect sample**. You can also steer with the arrow keys or the direction buttons. A ridge costs two energy and a crater blocks travel. **Return to lander** recharges the battery, unloads samples and adds findings to the sector log. If you get stranded, a tow leaves your cargo at its original sites for another trip.
+
+- Each world has three sectors. Return three samples to open the next sector, or finish all six for a 10 RD bonus. Each mineral vein yields up to 24 ore, and each ice lens yields up to 18 ice on the Moon or 18 water on Mars. Local storage limits apply. Resource samples also pay 1 RD, and science sites pay 7 RD each.
+- Drive onto an empty tile and choose **Build**. A solar mast recharges the rover when it stops there. A cargo bay raises capacity from two to four samples. A field lab doubles the research from samples brought home after installation. Each sector supports one of each module.
+- The colony's scheduled supply rover keeps operating separately. Deploy the Mars scout from **Drive Mars rover** after either kind of Pathfinder landing. Older saves retain their missions and settlements. If Pathfinder has already landed, choose **Practice Pathfinder flight** in the settlement to try the transfer and descent with simulated fuel and automatic entry. Practice ends when you close it.
+
+**Manual transfer.** At a powered lunar launch site with a Mars survey station and at least 120 fuel in the depot, open **Routes → Mars → Fly Pathfinder to Mars → Plan manual transfer**. Set the departure boost and lead angle until the chart shows an intercept within 1.25°. Try 3,000 m/s and 45° for a first trip. The model uses circular planetary orbits in one plane and compresses the wait and cruise. Higher boosts cost more fuel and can raise entry speed.
+
+**Final descent.** After a successful entry, choose **Pilot final descent**. The ring previews the next command. Coast while you have room, brake at full thrust as brake room approaches 15 m, then shorten the commands and trim sideways velocity. Touch down within 20 m of the pad center, at most 5 m/s down and 2 m/s sideways. Each command saves the result and pauses. Reset to chute release to switch back to guidance, or retry a failed landing from entry at no extra fuel cost.
+
 ## Meridian Station · Phase 24
 
 **First visit.** Complete First Stable Orbit, choose **Rendezvous with Kepler** and dock. Open **Fleet → Build Meridian** and install the docking hub for 200 credits. In **Ships**, deliver 500 kg of active-stage fuel to the station's fuel cells for 250 credits and at least 5 RD before parking. This covers the hub cost and keeps the early lunar route funded. Refuel at Kepler if needed. On Earth, open **More → Fleet**.

@@ -1,3 +1,6 @@
+import {TraversePanel} from "./Traverse";
+import {PracticePilot,LandingPilot,Trajectory,TransferPilot} from "./MarsPilot";
+import {landingIssue,plot} from "../program/piloting";
 import { conditions } from "../program/climate";
 import { Terraform } from "./Terraform";
 import { useState } from "react";
@@ -54,6 +57,7 @@ function Basin({d}:{d?:Pathfinder}){
 
 export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>void}){
   const p=m.mission.program,f=p.frontier!,d=f.mars.pathfinder;
+  const [manual,mode]=useState<"course"|"landing"|"rover"|"practice"|null>(null);
   const [climate,showClimate]=useState(false);
   const [fast,setFast]=useState(false),[angle,setAngle]=useState(12),[height,setHeight]=useState(300),[note,setNote]=useState("");
   function act(a:MarsAction){setNote(m.runExpedition(a))}
@@ -63,14 +67,20 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
   const next=(Object.keys(modules) as Module[]).find(k=>!d?.[k]);
   const weather=d&&grid(d);
   const reason=d&&next?(moduleIssue(d,next)||(next==="crew"&&f.depot<80?"Send a tanker for the crew transfer.":"")):"";
+  if(manual==="practice" && d?.stage==="surface")return <PracticePilot p={p} back={()=>mode(null)}/>;
+  if(manual==="rover" && d?.stage==="surface")return <TraversePanel w="mars" m={m} back={()=>mode(null)}/>;
+  if(manual==="course" && !d)return <TransferPilot p={p} note={note} act={act} back={()=>{setNote("");mode(null)}}/>;
+  if(d?.stage==="descent" && (manual==="landing" || d.controls))return <LandingPilot d={d} act={act} note={note}
+    back={()=>{if(d.controls)act({mars:"reset"});mode(null)}}/>;
   return <section className="expeditions pathfinder">
     <div className="exp-nav">
       <button onClick={back}><ArrowLeft size={14}/> Mars overview</button>
-      <Basin d={d}/>
+      {d?.stage==="cruise" && d.course?<Trajectory course={d.course} remaining={d.remaining}/>:<Basin d={d}/>}
       <div className="exp-summary"><span>UTOPIA PLANITIA</span><span>{f.depot} depot fuel</span></div>
     </div>
     <div className="exp-body">
       {!d && <>
+        <button onClick={()=>mode("course")}>Plan manual transfer</button>
         <article><header>Pathfinder · Lunar orbit to Mars</header>
           <p>Send a robotic lander to prepare a home for four settlers. Choose a departure, then guide entry and ignition.</p>
           <div className="exp-tabs"><button aria-pressed={!fast} onClick={()=>setFast(false)}>Next window</button><button aria-pressed={fast} onClick={()=>setFast(true)}>Express</button></div>
@@ -82,8 +92,8 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
         <small>Entry pauses for your commands. You can leave and resume at any time.</small>
       </>}
       {d?.stage==="cruise" && <>
-        <article><header>{d.remaining>60?"Awaiting departure":d.remaining?"Mars transfer":"Entry ready"}</header>
-          <p>{d.fast?"Express":"Window transfer"} · {Math.ceil(d.remaining)}s to entry</p>
+        <article><header>{d.remaining>(d.course?plot(0,d.course).duration:60)?"Awaiting departure":d.remaining?"Mars transfer":"Entry ready"}</header>
+          <p>{d.course?"Manual · "+d.course.boost+" m/s":d.fast?"Express":"Window transfer"} · {Math.ceil(d.remaining)}s to entry</p>
           <small>Arrive at 80 km and {d.fast?"5.85":"5.50"} km/s. Keep peak heating below the shield limit.</small>
         </article>
         <button disabled={d.remaining>0} className="primary" onClick={()=>act({mars:"coast"})}>Begin entry</button>
@@ -97,6 +107,7 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
         <button className="primary" onClick={()=>act({mars:"enter",value:angle})}>Enter atmosphere</button>
       </>}
       {d?.stage==="descent" && <>
+        <button onClick={()=>mode("landing")}>Pilot final descent</button>
         <article><header>02 / Engine ignition<b>{height} m</b></header>
           <p>Chute released at 1 km · {d.speed.toFixed(1)} m/s</p>
           <input aria-label="Ignition altitude" type="range" min={150} max={450} step={5} value={height} onChange={e=>setHeight(+e.target.value)}/>
@@ -106,7 +117,7 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
         <button className="primary" onClick={()=>act({mars:"burn",value:height})}>Execute landing burn</button>
       </>}
       {d?.stage==="lost" && <>
-        <article><header>Contact lost</header><p>{d.angle<10?"Skipped out of the atmosphere. Steepen your approach.":d.heat>100?"Heat shield failed. Try a shallower entry.":"Impact at "+d.impact.toFixed(1)+" m/s. Adjust ignition until the forecast is safe."}</p></article>
+        <article><header>Contact lost</header><p>{d.controls?landingIssue(d.controls):d.angle<10?"Skipped out of the atmosphere. Steepen your approach.":d.heat>100?"Heat shield failed. Try a shallower entry.":"Impact at "+d.impact.toFixed(1)+" m/s. Adjust ignition until the forecast is safe."}</p></article>
         <button onClick={()=>act({mars:"retry"})}>Retry from entry · Free</button>
       </>}
       {d?.crew && <div className="exp-tabs">
@@ -114,6 +125,7 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
         <button aria-pressed={climate} onClick={()=>showClimate(true)}>Terraform</button>
       </div>}
       {d?.crew && climate?<Terraform d={d} act={act}/>:d?.stage==="surface" && weather && <>
+        <button onClick={()=>mode("rover")}>Drive Mars rover</button>
         <article><header>{d.crew?"Utopia · 4 settlers":"Pathfinder landed"}<b>Landing {d.impact.toFixed(1)} m/s</b></header>
           <p>{weather.storm?"Dust storm":"Clear skies"} · {weather.change}s to change · {weather.demand}/{weather.power} kW</p>
           <p>{Math.floor(d.ore)} ore · {Math.floor(d.water)} water</p>
@@ -124,6 +136,7 @@ export function MarsFlight({m,back}:{m:ReturnType<typeof useMission>;back:()=>vo
           {reason&&<small>{reason}</small>}</article>
           <button disabled={!!reason} className="primary" onClick={()=>act({mars:next})}>{next==="crew"?"Bring settlers":"Build "+modules[next].name}</button></>:
           <p role="status">Settlement operational · +24 RD/h. {d.climate?"Check Terraform for restoration progress.":"Open Terraform to start restoring the basin."}</p>}
+        <button onClick={()=>mode("practice")}>Practice Pathfinder flight</button>
         <small>Dust reduces solar output for two minutes every ten minutes. The habitat gets power first. The drill resumes when skies clear.</small>
       </>}
       {note&&<p role="status">{note}</p>}

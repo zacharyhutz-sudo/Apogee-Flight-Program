@@ -1,3 +1,4 @@
+import {plot,validPlan,release,validPulse,pulse,validLander,landingIssue,type Pulse,type Lander,type WindowPlan} from "./piloting.ts";
 import { commission, validClimate, type Climate, type ClimateOrder } from "./climate.ts";
 import type { Program } from "./program.ts";
 import { lunarLaunchIssue } from "./lunar.ts";
@@ -5,6 +6,8 @@ import { lunarLaunchIssue } from "./lunar.ts";
 export type Stage = "cruise"|"entry"|"descent"|"lost"|"surface";
 export interface Pathfinder {
   climate?:Climate;
+  course?:WindowPlan;
+  controls?:Lander;
   stage:Stage;
   fast:boolean;
   remaining:number;
@@ -27,7 +30,7 @@ export const modules = {
   crew:{name:"Four settlers",ore:0,water:30},
 } as const;
 export type Module = keyof typeof modules;
-export type MarsAction = ClimateOrder | {mars:"depart";fast:boolean}|{mars:"coast"|"retry"|Module}|{mars:"enter"|"burn";value:number};
+export type MarsAction = ClimateOrder | ({mars:"pilot"} & WindowPlan) | ({mars:"pulse"} & Pulse) | {mars:"reset"} | {mars:"depart";fast:boolean}|{mars:"coast"|"retry"|Module}|{mars:"enter"|"burn";value:number};
 
 // The mission clock compresses an alignment cycle to two minutes.
 export function transfer(t:number,fast:boolean){
@@ -115,21 +118,39 @@ export function marsMission(p:Program,a:MarsAction):string{
   const m=p.frontier?.mars;
   if(!m?.station)return "Build the survey station first.";
   const d=m.pathfinder;
-  if(a.mars==="depart"){
-    const issue=launchIssue(p,a.fast);
+  if(a.mars==="depart"||a.mars==="pilot"){
+    const course=a.mars==="pilot"?{boost:a.boost,lead:a.lead}:undefined;
+    if(course&&!validPlan(course))return "Align the transfer with Mars first.";
+    const route=course?plot(p.simTimeSec,course):null;
+    const fast=a.mars==="depart"?a.fast:route!.fast;
+    const issue=launchIssue(p,route?false:fast);
     if(issue)return issue;
-    p.frontier!.depot-=a.fast?160:120;
-    m.pathfinder={stage:"cruise",remaining:transfer(p.simTimeSec,a.fast).seconds,fast:a.fast,speed:0,heat:0,angle:0,impact:0,ore:0,water:0,time:0,array:false,drill:false,habitat:false,crew:false};
+    const fuel=route?route.fuel:fast?160:120;
+    if(p.frontier!.depot<fuel)return "Send an Earth tanker to the depot.";
+    p.frontier!.depot-=fuel;
+    m.pathfinder={stage:"cruise",remaining:route?route.wait+route.duration:transfer(p.simTimeSec,fast).seconds,...(course?{course}:{}),fast,speed:0,heat:0,angle:0,impact:0,ore:0,water:0,time:0,array:false,drill:false,habitat:false,crew:false};
     return "";
   }
   if(!d)return "Launch Pathfinder first.";
   if(a.mars==="terraform")return commission(d,a);
   if((a.mars==="coast"&&d.stage==="cruise"&&d.remaining===0)||(a.mars==="retry"&&d.stage==="lost")){
+    delete d.controls;
     Object.assign(d,{stage:"entry",angle:0,heat:0,speed:0,impact:0});
   }else if(a.mars==="enter"&&d.stage==="entry"&&Number.isInteger(a.value)&&a.value>=8&&a.value<=20){
     Object.assign(d,entry(d.fast,a.value),{angle:a.value});
     d.stage=d.angle<10||d.heat>100?"lost":"descent";
-  }else if(a.mars==="burn"&&d.stage==="descent"&&Number.isInteger(a.value)&&a.value>=150&&a.value<=450){
+  }else if(a.mars==="reset"&&d.stage==="descent"&&d.controls){
+    delete d.controls;
+  }else if(a.mars==="pulse"&&d.stage==="descent"&&validPulse(a)){
+    const l=pulse(d.controls??release(d.speed),a);
+    if(!validLander(l))return "Outside flight limits. Reset descent.";
+    d.controls=l;
+    if(l.h===0){
+      d.impact=Math.max(0,l.down);
+      d.stage=landingIssue(l)?"lost":"surface";
+      if(d.stage==="surface")d.ore=50;
+    }
+  }else if(a.mars==="burn"&&d.stage==="descent"&&!d.controls&&Number.isInteger(a.value)&&a.value>=150&&a.value<=450){
     d.impact=braking(d.speed,a.value).impact;
     d.stage=d.impact<=5?"surface":"lost";
     if(d.stage==="surface")d.ore=50;
@@ -147,7 +168,14 @@ export function marsMission(p:Program,a:MarsAction):string{
 }
 
 export function validPathfinder(d:Pathfinder){
-  return !!d && (d.climate===undefined || (d.crew && validClimate(d.climate))) && ["cruise","entry","descent","lost","surface"].includes(d.stage) &&
+  if(!d)return false;
+  if(d.course!==undefined&&(!validPlan(d.course)||plot(0,d.course).fast!==d.fast))return false;
+  if(d.controls!==undefined){
+    const l=d.controls;
+    if(!validLander(l))return false;
+    if(l.h>0 ? d.stage!=="descent" : d.stage!==(landingIssue(l)?"lost":"surface")||l.down!==d.impact)return false;
+  }
+  return (d.climate===undefined || (d.crew && validClimate(d.climate))) && ["cruise","entry","descent","lost","surface"].includes(d.stage) &&
     [d.fast,d.array,d.drill,d.habitat,d.crew].every(b=>typeof b==="boolean") &&
     [d.remaining,d.speed,d.heat,d.angle,d.impact,d.ore,d.water,d.time].every(n=>Number.isFinite(n)&&n>=0) &&
     d.remaining<=180&&d.speed<1000&&d.heat<500&&d.angle<=20&&d.impact<1000&&d.ore<=120&&d.water<=120&&

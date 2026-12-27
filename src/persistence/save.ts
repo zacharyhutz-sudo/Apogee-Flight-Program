@@ -1,3 +1,4 @@
+import {validTraverses} from "../program/traverse.ts";
 import { validFleet } from "../program/fleet.ts";
 import { validNavigation } from "../sim/navigation.ts";
 import { recordCampaign, validCampaign } from "../program/campaign.ts";
@@ -391,6 +392,7 @@ export function validate(raw: unknown): Snapshot {
     new Set(lunar.buildings.map(b => b.kind)).size !== lunar.buildings.length
   ) return invalid();
   if (program.frontier !== undefined && (!lunar.unlocked || !validFrontier(program.frontier))) return invalid();
+  if (!validTraverses(program)) return invalid();
   if (!validRover(lunar) || !validCampaign(program.campaign)) return invalid();
   if (!program.campaign) {
     for (const blueprint of starterBlueprints().slice(2)) {

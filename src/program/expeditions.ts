@@ -1,3 +1,4 @@
+import {fieldOrder, type SurfaceOrder} from "./traverse.ts";
 import {advanceStars, starOrder, validNetwork, type Network, type StarAction} from "./stars.ts";
 import { order, advanceOuter, reserved, validOuter, type Order, type Outer } from "./outer.ts";
 import { advanceClimate, projects } from "./climate.ts";
@@ -18,7 +19,7 @@ export const routes = {
 } as const;
 export type Route = keyof typeof routes;
 export type Dispatch = {route:Route; count:number};
-export type ExpeditionAction = StarAction | {outer:Order} | Dispatch | MarsAction | "station" | "collect";
+export type ExpeditionAction = SurfaceOrder | StarAction | {outer:Order} | Dispatch | MarsAction | "station" | "collect";
 type Phase = "ascent" | "docked" | "outbound" | "return";
 export interface Trip extends Dispatch {phase:Phase; remaining:number}
 export const ships = ["Atlas", "Kestrel", "Meridian"] as const;
@@ -80,6 +81,7 @@ export function quote(p: Program, {route,count}: Dispatch) {
 }
 
 export function expedition(p:Program, action:ExpeditionAction):string {
+  if(typeof action==="object" && "field" in action)return fieldOrder(p,action);
   if(typeof action==="object" && "star" in action)return starOrder(p,action);
   if(typeof action==="object" && "outer" in action)return order(p,action.outer);
   if(typeof action==="object" && "mars" in action)return marsMission(p,action);

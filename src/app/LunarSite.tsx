@@ -1,3 +1,5 @@
+import {TraversePanel} from "./Traverse";
+import {Truck} from "lucide-react";
 import { Campaign } from "./Campaign";
 import { Expeditions } from "./Expeditions";
 import { Orbit } from "lucide-react";
@@ -41,7 +43,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     return () => clearTimeout(timer);
   }, [receipt]);
   const [grid, setGrid]=useState(false);
-  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | "colony" | "program" | "routes" | null>(null);
+  const [modal, setModal] = useState<"facilities" | "inspect" | "power" | "replace" | "production" | "colony" | "program" | "routes" | "rover" | null>(null);
   const [selected, setSelected] = useState<LunarKind>();
   const [placement, setPlacement] = useState<{ kind: LunarKind; tile: LunarTile; from?: LunarTile }>();
   const [message, setMessage] = useState("");
@@ -249,6 +251,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
       <footer className="site-dock lunar-dock">
         <button className="secondary" onClick={() => setModal("facilities")}><Building2 />Build</button>
         <button aria-label="Expeditions" onClick={()=>setModal("routes")}><Orbit/>Routes</button>
+        <button aria-label="Drive lunar rover" onClick={()=>setModal("rover")}><Truck/>Rover</button>
         <button className="moon-collect" disabled={!ready} onClick={()=>collect("all")}><PackageCheck/>Collect all</button>
         <button className="primary" onClick={() => launchIssue ? inspect("refuel") : launch()}
           title={launchIssue || "Launch from Moon"}><Rocket />{launchIssue ? "Moon Pad" : "Launch"}</button>
@@ -259,6 +262,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     {modal === "program" && <Dialog title="Space Program" close={()=>setModal(null)}>
       <Campaign m={m} go={plan=>setModal(plan.action==="routes"?"routes":"facilities")}/>
     </Dialog>}
+    {modal==="rover" && <Dialog title="Lunar traverse" close={()=>setModal(null)}><TraversePanel w="moon" m={m}/></Dialog>}
     {modal === "routes" && <Dialog title="Expeditions" close={()=>setModal(null)}><Expeditions m={m}/></Dialog>}
     {modal === "colony" && <Dialog title="Lunar colony" close={()=>setModal(null)}>
       <button onClick={()=>setModal("program")}>Space Program</button>

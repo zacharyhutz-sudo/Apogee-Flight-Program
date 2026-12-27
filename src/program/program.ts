@@ -462,6 +462,7 @@ export const NOVA_EXCHANGE_UNITS = 1000;
 export const NOVA_BOOST_MINUTES = 10;
 
 export interface EconomyState {
+  traverses?: Partial<Record<import("./traverse.ts").World, import("./traverse.ts").Traverse>>;
   fleet?: import("./fleet.ts").Fleet;
   stationFuel?: number;
   campaign?: { earned: number[]; claimed: number[]; quiet?: boolean };
