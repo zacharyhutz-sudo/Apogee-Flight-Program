@@ -1,4 +1,4 @@
-import { useRef, useEffect, type ReactNode } from "react";
+import { useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 export function Dialog({
   title,
@@ -14,6 +14,9 @@ export function Dialog({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+  }, [title]);
   useEffect(() => {
     const el = ref.current!;
     el.showModal();

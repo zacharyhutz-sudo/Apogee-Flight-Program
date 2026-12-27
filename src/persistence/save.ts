@@ -1,7 +1,9 @@
 import {validTraverses} from "../program/traverse.ts";
 import { validFleet } from "../program/fleet.ts";
 import { validNavigation } from "../sim/navigation.ts";
-import { recordCampaign, validCampaign } from "../program/campaign.ts";
+import { importGardens } from "../program/stars.ts";
+import { validHonors } from "../program/honors.ts";
+import { chapters, recordCampaign, validCampaign } from "../program/campaign.ts";
 import { validFrontier } from "../program/expeditions.ts";
 import { moonDuty } from "../program/pilots.ts";
 
@@ -401,7 +403,9 @@ export function validate(raw: unknown): Snapshot {
       }
     }
   }
+  if (program.frontier?.stars) importGardens(program.frontier.stars);
   recordCampaign(program);
+  if (!validHonors(program, chapters.length)) return invalid();
   if (program.sandbox !== true) delete program.sandbox;
   normalizeLunarPlots(lunar);
   // A stale posting should never block recovery of the rest of a program.

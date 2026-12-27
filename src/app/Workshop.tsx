@@ -49,7 +49,7 @@ import {
   PERK_META,
   PILOT_BY_ID,
   RARITY_META,
-  contractVehicle,
+  contractVehicle, flightBudget,
   ensureCrew,
   getFacilityLimits,
   inspectContractBlueprint,
@@ -224,7 +224,7 @@ export function Workshop({
       : null;
   const contractPayout = fixedJob
     ? (() => {
-        const q = quote(p, fixedJob, contractVehicle(p, fixedJob), effectivePilotId || undefined);
+        const q = quote(p, fixedJob, contractVehicle(p, fixedJob), fixedJob === "sounding" ? "" : effectivePilotId || "");
         return { credits: q.credits + q.firstTimeBonus, research: q.research };
       })()
     : rotatingOffer
@@ -260,6 +260,10 @@ export function Workshop({
     p.propellant,
     effectivePilotId,
   ]);
+  const sponsored = fixedJob==="sounding" ? contractVehicle(p,"sounding") : null;
+  const sponsorNet = sponsored && p.completed.sounding ? flightBudget(p,"sounding",sponsored,"") : null;
+  const repeatBudget = fixedJob && p.completed[fixedJob] && contractCheck?.vehicle
+    ? flightBudget(p,fixedJob,contractCheck.vehicle,effectivePilotId || ""):null;
   const soundingGuide =
     m.loaded &&
     tutorial.status === "active" &&
@@ -1576,13 +1580,13 @@ export function Workshop({
       )}
 
       {!vabTour && soundingGuide && !saveDialogOpen && (
-        <MiloGuide
+        <MiloGuide title="Milo · 2/4 · Prepare the rocket"
           dismiss={() =>
             m.updateTutorial({ status: "off", collectionTip: false })
           }
         >
           {panel === "preflight"
-            ? `Choose Sponsored to use the sponsor’s rocket instead of this design. Fuel costs ${contractVehicle(p, "sounding").propellantCost} propellant.`
+            ? `Tap Sponsored. The rocket costs 0 credits. You’ll spend ${Math.min(Math.floor(p.propellant),sponsored!.propellantCost)} propellant at launch.`
             : "Open Preflight for the sponsored rocket or choose Parts to build your own."}
         </MiloGuide>
       )}
@@ -2173,6 +2177,8 @@ export function Workshop({
                       </div>
                       <p>{contractGoal}</p>
                     {fixedJob && !p.completed[fixedJob] && <small>First success pays in full. Failed landings and crashes before success are insured.</small>}
+                      {sponsorNet && <small>{sponsorNet.reserve?"Sponsored relief":"Sponsored net"} · +{sponsorNet.net} C · {sponsorNet.fuel>0?"+":""}{sponsorNet.fuel} propellant{sponsorNet.capped?" · Bank limit applied":""}</small>}
+                      {repeatBudget && !contractCheck?.error && <small>Blueprint net · {repeatBudget.net>=0?"+":""}{repeatBudget.net} C · {repeatBudget.fuel} propellant{repeatBudget.capped?" · Bank limit applied":""}</small>}
                       {rotatingOffer && rotatingOffer.modifiers.length > 0 && (
                         <div className="vab-mod-strip">
                           {rotatingOffer.modifiers.map((mod) => (
@@ -2356,8 +2362,8 @@ export function Workshop({
                         onClick={() => stageSelectedContract(false)}
                       >
                         <Rocket size={16} />
-                        Sponsored (0 C ·{" "}
-                        {contractVehicle(p, "sounding").propellantCost} P)
+                        <span>Sponsored</span>
+                        <small className="vab-launch-price">0 C · {Math.min(Math.floor(p.propellant),sponsored!.propellantCost)} P</small>
                       </button>
                       <button
                         className="launch-btn"

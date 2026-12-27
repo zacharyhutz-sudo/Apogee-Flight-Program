@@ -77,6 +77,9 @@ test("settlement saves the credited amount and the launch origin, and only pays 
   const { settle, payLaunch, getStorageCaps } = await import("../src/program/program.ts");
   const snapshot = fresh();
   const p = snapshot.program;
+  // First successes are protected. Only repeats exercise the bank cap.
+  p.completed.sounding = 1;
+  p.milestones.firstSounding = true;
   const flight = snapshot.flight = prepare(p,"sounding");
   assert.equal(payLaunch(p),"");
   p.credits = getStorageCaps(p).credits - 2;

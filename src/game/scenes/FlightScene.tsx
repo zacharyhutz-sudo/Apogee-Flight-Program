@@ -1,3 +1,4 @@
+import { calm } from "../../app/sound";
 import { createSky } from "./flightSky";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { boundary, type Camera } from "../flightCamera";
@@ -383,7 +384,8 @@ export function FlightScene({
     let targetLogZoom = 0;
     let manual = false;
     let lastFrameMs = performance.now();
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced={get matches(){return media.matches||calm()}};
     camera.current = {
       zoom(factor) {
         manual = true;
@@ -927,6 +929,7 @@ export function FlightScene({
     return () => {
       obs.disconnect();
       camera.current = null;
+      if(game?.loop.started && !game.loop.running)game.loop.wake();
       game?.destroy(true);
     };
   }, [vessel, camera]);

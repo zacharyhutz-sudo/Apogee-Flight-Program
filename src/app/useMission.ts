@@ -1,6 +1,6 @@
 import { fleetOrder, type Order } from "../program/fleet";
 import { command, type Command } from "../sim/navigation";
-import { recordCampaign, claimChapter } from "../program/campaign";
+import { recordCampaign, claimChapter, claimMedal } from "../program/campaign";
 import { expedition, type ExpeditionAction } from "../program/expeditions";
 import { recordFlight } from "../sim/recorder";
 import {
@@ -1048,6 +1048,10 @@ export function useMission() {
       acc = 0;
       if (ready.current && !suspended) {
         suspended = true;
+        // Backgrounding can interrupt the first second before the next recorder tick.
+        const data = mission.current;
+        if (data.flight.status === "flying" && data.trace?.length)
+          recordFlight(data.trace, data.flight, true);
         save();
         if (getCloudSession()) {
           lastCloudPushAt.current = Date.now();
@@ -1101,6 +1105,12 @@ export function useMission() {
     updateTutorial,
     claim(i:number) {
       if (!ready.current || !claimChapter(mission.current.program,i)) return false;
+      save();
+      refresh();
+      return true;
+    },
+    collectMedal(id: string) {
+      if (!ready.current || !claimMedal(mission.current.program, id)) return false;
       save();
       refresh();
       return true;

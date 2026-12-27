@@ -312,7 +312,7 @@ export const CONTRACTS = {
     name: "Kármán Line Hop",
     tier: 1,
     tierLabel: "Tier 1",
-    goal: "Reach Ap ≥ 30 km and stage cleanly.",
+    goal: "Reach 30 km altitude and separate the booster.",
     hardwareCost: 300,
     propellantCost: 400,
     credits: 950,
@@ -465,7 +465,7 @@ export interface EconomyState {
   traverses?: Partial<Record<import("./traverse.ts").World, import("./traverse.ts").Traverse>>;
   fleet?: import("./fleet.ts").Fleet;
   stationFuel?: number;
-  campaign?: { earned: number[]; claimed: number[]; quiet?: boolean };
+  campaign?: { earned: number[]; claimed: number[]; quiet?: boolean; medals?: string[]; finale?: true };
   // Spendable grants above ordinary storage never increase production capacity.
   protectedCredits?: number;
   retryPaid?: boolean;
@@ -529,6 +529,9 @@ const OFFICE_COOLDOWN_REDUCTION = [0, 0, 0.15, 0.3, 0.45] as const;
 const CONTRACT_COOLDOWN_SEC_BY_TIER = [300, 1200, 2700] as const;
 export const REPEAT_CREDITS_FACTOR = 0.35;
 export const REPEAT_RESEARCH_FACTOR = 0.4;
+// Keep the three training routes profitable with their recommended blueprints.
+// Fixed fees avoid rewarding unnecessary mass or expensive custom vehicles.
+const trainingFees:Partial<Record<Job,number>> = {hop:800, recovery:700, orbit:1100};
 const VAB_PARTS_BY_LEVEL = [8, 12, 24, 40, 64] as const;
 const VAB_STAGES_BY_LEVEL = [2, 2, 3, 4, 5] as const;
 const VAB_DISCOUNT_BY_LEVEL = [0, 0, 0.05, 0.1, 0.15] as const;
@@ -868,8 +871,12 @@ export function contractCooldownSec(p: Program, job: Job): number {
 }
 
 // A sponsored repeat can restore a stranded program, even after an abandoned flight.
+export function reliefTarget(p: Program) {
+  return p.milestones.firstOrbit || p.completed.orbit ? 690 : 670;
+}
+
 export function reliefNeeded(p: Program) {
-  return p.completed.sounding > 0 && (p.credits < 670 || p.propellant < 440);
+  return p.completed.sounding > 0 && (p.credits < reliefTarget(p) || p.propellant < 440);
 }
 
 export function contractCooldownRemainingMs(
@@ -1488,7 +1495,7 @@ export function quote(p: Program, job: Job, spec = stagedVehicle(p, job), pilotI
       ? 0.2
       : 0;
   const rawCredits = isRepeat
-    ? Math.max(50, Math.round(c.credits * REPEAT_CREDITS_FACTOR))
+    ? Math.max(trainingFees[job] ?? 50, Math.round(c.credits * REPEAT_CREDITS_FACTOR))
     : c.credits;
   const baseCredits = Math.round(rawCredits * (1 + (pStats?.credits ?? 0) + lunarBonus));
   const baseResearch = isRepeat
@@ -2218,11 +2225,29 @@ export function contractConditionMet(p: Program, f: Flight): boolean {
   return tasks.length > 0 && tasks.every(task => task.done);
 }
 
-export function fuelGrant(p: Program, job: Sortie) {
+export function fuelGrant(p: Program, job: Sortie, vehicle?: VehicleSpec) {
+  if ((job==="hop" || job==="recovery" || job==="orbit") && p.completed[job]) {
+    const craft=vehicle ?? stagedVehicle(p,job);
+    return Math.min(220,Math.floor(craft.propellantCost/2));
+  }
   if ((job === "orbit" || job === "lunar_flyby") && !p.completed[job]) return 440;
   if (job !== "sounding" && job !== "hop" && job !== "recovery") return 0;
   if (p.completed[job]) return 0;
   return job === "sounding" ? 150 : 440;
+}
+
+// Quote the net wallet change at the board, including storage and sponsored
+// relief. Actual settlement uses the booked payout and space at touchdown.
+export function flightBudget(p:Program, job:Job, vehicle:VehicleSpec, pilotId?:string) {
+  const q=quote(p,job,vehicle,pilotId), caps=getStorageCaps(p);
+  const paidFuel=Math.min(p.propellant,q.propellantCost);
+  const reserve=job==="sounding" && !!vehicle.sponsored && reliefNeeded(p);
+  const afterFuel=p.propellant-paidFuel, afterC=p.credits-q.hardwareCost;
+  const gross=q.credits+q.firstTimeBonus;
+  let payout=q.isRepeat?Math.min(gross,Math.max(0,caps.credits-afterC)):gross;
+  if(reserve)payout=Math.max(payout,reliefTarget(p)-afterC);
+  const delivery=reserve?Math.max(0,440-afterFuel):Math.min(fuelGrant(p,job,vehicle),Math.max(0,caps.propellant-afterFuel));
+  return {payout,net:payout-q.hardwareCost,fuel:Math.floor(delivery-paidFuel),reserve,capped:payout<gross};
 }
 
 export function settle(p: Program, f: Flight): string {
@@ -2249,7 +2274,7 @@ export function settle(p: Program, f: Flight): string {
   if (!booked) return "";
   const caps = getStorageCaps(p);
   const relief = job === "sounding" && !p.soundingVehicle && !!report && p.completed.sounding > 0 &&
-    (p.credits < 670 || p.propellant + report.propellantSpent < 440);
+    (p.credits < reliefTarget(p) || p.propellant + report.propellantSpent < 440);
   const grant = relief ? Math.max(0, 440 - p.propellant)
     : Math.min(fuelGrant(p, job), Math.max(0, caps.propellant - p.propellant));
   p.propellant += grant;
@@ -2257,7 +2282,7 @@ export function settle(p: Program, f: Flight): string {
   const prevCredits = p.credits;
   if (job !== "rotating" && !p.completed[job]) protectCredits(p, totalCredits);
   else p.credits = Math.max(p.credits, Math.min(p.credits + totalCredits, caps.credits));
-  if (relief) p.credits = Math.max(670, p.credits);
+  if (relief) p.credits = Math.max(reliefTarget(p), p.credits);
   p.research = Math.max(0, p.research + booked.research);
   p.rewarded = true;
   const gainedC = p.credits - prevCredits;

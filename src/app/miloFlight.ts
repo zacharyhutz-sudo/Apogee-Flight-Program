@@ -105,7 +105,7 @@ export function flightPrompt(save: Snapshot, paused: boolean): FlightGuidePrompt
     return {
       target: "command",
       text: sounding
-        ? "Throttle’s set. Keep her upright and tap Launch — or use Simulate free to practice with zero cost."
+        ? "Throttle’s set. Keep the rocket upright and tap Launch. You can leave the controls alone until 15 km."
         : "Launch upright and hold full thrust. Separate the booster when Stage 1 runs dry.",
     };
   }
@@ -133,7 +133,7 @@ export function flightPrompt(save: Snapshot, paused: boolean): FlightGuidePrompt
       target: "appe",
       title: "Milo Voss · Orbit Telemetry",
       ack: "apPeSeen",
-      text: "AP (Apoapsis) is your highest point. PE (Periapsis) is your lowest. For a stable orbit, raise PE above 30 km.",
+      text: "Apoapsis (AP) is your high point. Periapsis (PE) is your low point. See both under •••.",
     };
   }
 
@@ -147,7 +147,7 @@ export function flightPrompt(save: Snapshot, paused: boolean): FlightGuidePrompt
   if (sounding) {
     return {
       target: "altitude",
-      text: `Watch ALT. Stay upright until you reach ${SOUNDING_TARGET / 1000} km. Hold the screen edges to steer.`,
+      text: `Watch ALT. Fly straight up to ${SOUNDING_TARGET / 1000} km. No steering or staging needed.`,
     };
   }
 

@@ -3,6 +3,9 @@ import { ArrowRight, Check, Flag, Radio } from "lucide-react";
 import { achieved, chapters, nextPlan, type Plan } from "../program/campaign";
 import { label } from "../program/stars";
 import type { useMission } from "./useMission";
+import { Honors } from "./Honors";
+import { honors } from "../program/honors";
+import { cue } from "./sound";
 import "./campaign.css";
 
 const colors = ["#ffb563","#f59576","#59baff","#c7d4e5","#dfc894","#f1794a","#96cc69","#dfab83","#abafff","#50dabc"];
@@ -33,7 +36,14 @@ export function Campaign({m,go}:{m:Mission;go:(plan:Plan)=>void}) {
   const focus=current.indexOf(false);
   const [selected,select]=useState(pending>=0?pending:focus>=0?focus:9);
   const [receipt,mark]=useState<number>();
-  const [archive,show]=useState(false);
+  const [tab,show]=useState<"chapters"|"archive"|"medals">("chapters");
+  const archive=tab==="archive";
+  const medals=honors(p);
+  const ready=medals.filter(m=>m.earned&&!book?.medals?.includes(m.id)).length;
+  function showMedals() {
+    show("medals");
+    document.querySelector('dialog[aria-label="Space Program"]')?.scrollTo(0,0);
+  }
   const quiet=book?.quiet ?? (m.mission.tutorial.status==="off");
   const [num,title,goal,headline,credits,rd]=chapters[selected];
   const claimed=book?.claimed.includes(selected);
@@ -49,9 +59,12 @@ export function Campaign({m,go}:{m:Mission;go:(plan:Plan)=>void}) {
   const next=current.findIndex((yes,i)=>yes&&!book?.claimed.includes(i) && i!==selected);
   return <section className="campaign">
     <div className="program-tabs">
-      <button aria-pressed={!archive} onClick={()=>show(false)}>Chapters · {earned}/10</button>
-      <button aria-pressed={archive} onClick={()=>{show(true);if(book?.earned.length)open(book.earned.at(-1)!)}}>Flight museum</button>
+      <button aria-pressed={tab==="chapters"} onClick={()=>show("chapters")}>Chapters · {earned}/10</button>
+      <button aria-pressed={tab==="medals"} onClick={showMedals}>Medals{ready>0 && <b>+{ready}</b>}</button>
+      <button aria-pressed={archive} onClick={()=>{show("archive");if(book?.earned.length)open(book.earned.at(-1)!)}}>Flight museum</button>
     </div>
+    {tab==="medals"?<Honors m={m} list={medals} earned={earned}/>:<>
+    {!archive && earned===chapters.length && <button onClick={showMedals}>{book?.finale?"View constellation":"Optional finale · "+(book?.medals?.length??0)+"/12 medals"} <ArrowRight size={16}/></button>}
     <div key={selected} className={'chapter-wrap'+(receipt===selected?' stamped':'')} style={{borderColor:colors[selected]}}>
       <div className="chapter-heading">
         <Insignia index={selected}/>
@@ -61,7 +74,7 @@ export function Campaign({m,go}:{m:Mission;go:(plan:Plan)=>void}) {
       <p>{done?headline:goal}</p>
       {selected===9 && done && network?.firstLiving!==undefined && <p>First living world · {label(network.firstLiving,network.seed)}</p>}
       {selected===1&&!done&&<p>{p.completed.hop?"✓":"○"} Booster separation  ·  {p.completed.recovery?"✓":"○"} Safe return</p>}
-      {done&&!claimed?<button className="primary" onClick={()=>{if(m.claim(selected))mark(selected)}}>Collect {payout}</button>:
+      {done&&!claimed?<button className="primary" onClick={()=>{if(m.claim(selected)){cue([440,554,659,880],.15);mark(selected)}}}>Collect {payout}</button>:
         <small role="status">{claimed?"Grant collected":"Chapter grant"} · {payout}</small>}
       {receipt===selected && <strong role="status">Patch added to your collection</strong>}
       {done&&claimed && next>=0 && <button onClick={()=>open(next)}>Next grant · {chapters[next][1]} <ArrowRight size={15}/></button>}
@@ -79,5 +92,6 @@ export function Campaign({m,go}:{m:Mission;go:(plan:Plan)=>void}) {
       <small>{archive?chapters[i][3]:chapters[i][2]}</small></span>
       {current[i] && (book?.claimed.includes(i)?<Check size={17}/>:<b>Claim</b>)}
     </button>)}</div>
+    </>}
   </section>;
 }

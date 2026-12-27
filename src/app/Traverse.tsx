@@ -1,3 +1,4 @@
+import {cue,calm} from "./sound";
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,BatteryCharging,BookOpen,ChevronDown,ChevronLeft,ChevronRight,ChevronUp,Home,Pickaxe} from "lucide-react";
 import {charge,description,hold,home,kits,routes,terrain,width,zones,type Kit,type Tile,type World,type SurfaceOrder} from "../program/traverse";
@@ -76,7 +77,10 @@ export function TraversePanel({m,w,back}:{m:ReturnType<typeof useMission>;w:Worl
     const err=m.runExpedition(a);
     aim(null);confirm(false);
     if(err){say(err);return}
-    if(a.field==="move" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    if(field==="sample")cue([770,1030],.1);
+    if(field==="install")cue([260,390,520]);
+    if(field==="move"&&r?.pos===home)cue([430,645]);
+    if(a.field==="move" && !calm() && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       const route:number[]=[];
       for(let i=a.to;i>=0;i=prev[i])route.unshift(i);
       animate(route);

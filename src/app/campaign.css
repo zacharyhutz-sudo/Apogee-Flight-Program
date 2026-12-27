@@ -38,3 +38,41 @@ dialog[aria-label="Space Program"] {width:min(460px,calc(100vw - 18px));overflow
 .luna-dispatch strong {font-size:21px}
 .luna-dispatch small {letter-spacing:.15em;color:#fed981}
 @media(prefers-reduced-motion:no-preference){.luna-dispatch {animation:luna-arrival .9s ease-out} @keyframes luna-arrival {from{background-position:50% 25%;opacity:.3}to{background-position:50% 50%;opacity:1}}}
+
+.campaign .program-tabs {grid-template-columns:1.1fr 1fr 1fr}
+.campaign .program-tabs button {min-width:0;padding:5px;font-size:13px;line-height:1.25;gap:3px;flex-wrap:wrap}
+.campaign .program-tabs b {font:600 11px var(--mono)}
+.campaign .program-tabs button[aria-pressed=false] b {color:var(--amber-bright)}
+.constellation,.medal-group article {background:#0d1e34;border:1px solid #39516c;border-radius:7px;overflow:hidden}
+.constellation .honor-sky {display:block;width:100%}
+.constellation>div {display:grid;gap:6px;padding:0 13px 13px}
+.campaign .constellation small:first-child {color:#ffdb8a;font-size:11px}
+.campaign .constellation h3 {margin:0}
+.campaign .constellation.complete {border-color:#ffd876}
+.constellation.complete h3 {color:#ffde91}
+.medal-group {display:grid;gap:6px}
+.medal-group h4 {display:flex;align-items:center;gap:7px;color:#7ce6df;font:700 16px var(--font-ui);margin:6px 0 1px}
+.medal-group article {padding:11px}
+.medal-group article.available {border-color:#ffce66}
+.medal-group article.collected {border-color:#397473;background:#112b39}
+.medal-copy {display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:start}
+.medal-copy>svg {color:#7295b2}
+.collected .medal-copy>svg,.available .medal-copy>svg {color:#ffd471}
+.medal-copy strong {font:700 16px var(--font-ui)}
+.campaign .medal-copy p {font-size:14px;color:#c1d5e8;margin-top:3px}
+.medal-copy span {display:flex;gap:3px;align-items:center;color:#d5e9fa;font:600 12px var(--mono)}
+.collected .medal-copy span {color:var(--mint)}
+.campaign .medal-group article button {width:100%;margin:8px 0 0}
+.medal-track {display:flex;align-items:center;gap:10px;margin:8px 0 0 30px}
+.medal-track progress {min-width:0;flex:1;height:7px;accent-color:var(--teal)}
+.site-game .program-open .medal-dot {width:8px;height:8px;border-radius:50%;background:#ffcb58;box-shadow:0 0 5px #fabc47b0}
+@media(max-width:365px){
+ .campaign .medal-copy {grid-template-columns:1fr auto}
+ .medal-copy>svg {display:none}
+ .medal-track {margin-left:0}
+ .campaign .program-tabs button {font-size:12px;padding:4px 2px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .honor-star {animation:star-in .45s ease-out both}
+ @keyframes star-in{from{opacity:0;transform:scale(.2)}65%{transform:scale(1.65)}to{opacity:1;transform:scale(1)}}
+}

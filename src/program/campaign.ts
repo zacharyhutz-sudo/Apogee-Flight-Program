@@ -1,9 +1,10 @@
 import { CONTRACTS, contractCooldownRemainingMs, costShortfall, getStorageCaps,
-  inspectContractBlueprint, level, protectCredits, quote, reliefNeeded, upgradeCost,
+  inspectContractBlueprint, level, protectCredits, quote, reliefTarget, reliefNeeded, upgradeCost,
   type Job, type Program } from "./program.ts";
 import { lunarLevel, lunarLaunchIssue, lunarSuggestion, LUNAR_FACILITIES } from "./lunar.ts";
 import { projects } from "./climate.ts";
 import { travel } from "./stars.ts";
+import { honors, finaleResearch } from "./honors.ts";
 import { living } from "./ecology.ts";
 
 export const chapters = [
@@ -35,7 +36,7 @@ export function achieved(p: Program) {
 
 // One entry per chapter. Historical achievements remain earned as conditions change.
 export function recordCampaign(p: Program) {
-  const book = p.campaign ??= { earned: [] as number[], claimed: [] as number[] };
+  const book: NonNullable<Program["campaign"]> = p.campaign ??= { earned: [] as number[], claimed: [] as number[] };
   achieved(p).forEach((done,i) => {
     if (done && !book.earned.includes(i)) book.earned.push(i);
   });
@@ -61,13 +62,33 @@ export function claimChapter(p: Program, i: number) {
   return true;
 }
 
+// Medals are optional. Derive eligibility from durable game records, never button state.
+export function claimMedal(p: Program, id: string) {
+  const book = recordCampaign(p);
+  const list = honors(p);
+  const medal = list.find(m => m.id === id);
+  if (id === "finale") {
+    if (book.finale || book.earned.length !== chapters.length ||
+        !list.every(m => m.earned && book.medals?.includes(m.id)) ||
+        !Number.isSafeInteger(p.research + finaleResearch)) return false;
+    book.finale = true;
+    p.research += finaleResearch;
+  } else {
+    if (!medal?.earned || book.medals?.includes(id) ||
+        !Number.isSafeInteger(p.research + medal.rd)) return false;
+    (book.medals ??= []).push(id);
+    p.research += medal.rd;
+  }
+  return true;
+}
+
 export type Destination = "board" | "bank" | "command" | "build" | "moon" | "routes" | "workshop" | "program";
 export type Plan = { action: Destination; label: string; tip: string; job?: Job; blueprint?: string };
 
 function supply(p: Program, tip: string): Plan {
   if (reliefNeeded(p) || !contractCooldownRemainingMs(p,"sounding"))
     return { action:"board", job:"sounding", label:"Prepare sponsored flight", tip:tip + (reliefNeeded(p)
-      ? " A sponsored Sounding restores at least 670 C and 440 propellant." : " Earn credits and research on a sponsored Sounding.") };
+      ? " A sponsored Sounding restores at least "+reliefTarget(p)+" C and 440 propellant." : " Earn credits and research on a sponsored Sounding.") };
   return {action:"board", label:"Review contracts", tip:tip+" Collect production on the range or pick an open contract."};
 }
 
@@ -95,6 +116,11 @@ export function flightPlan(p: Program, job: Job): Plan {
         (capped&&!q.isRepeat?" Your first payout is protected above the bank limit.":"")};
   }
   if (reliefNeeded(p)) return supply(p,"Replenish launch supplies.");
+  const standard=p.blueprints.find(b=>b.id===preferred);
+  if(standard){
+    const issue=inspectContractBlueprint(p,job,standard.id).error;
+    if(issue?.startsWith("Need "))return supply(p,standard.name+" · "+issue);
+  }
   return {action:"workshop",label:"Review blueprints",tip:recovery?
     "Fit a parachute and landing legs to a light rocket. Check the preflight warnings.":
     "Check the cost and pad limits of a two-stage rocket"+(landing?" with upper-stage landing legs.":".")};
@@ -114,8 +140,8 @@ export function nextPlan(p: Program): Plan {
       const left=costShortfall(p,bill);
       const building=p.buildings.find(b=>b.kind===kind);
       if (building?.upgradingUntilMs) return { action:kind,label:"View upgrade",tip:name+" II is under construction. You can practice while the crew works." };
-      if (left && !p.campaign?.claimed.includes(1)) return {action:"program",label:"Collect chapter grants",tip:"Claim Breaking the Sky to finance your upgrades."};
-      if (left && !p.campaign?.claimed.includes(2)) return {action:"program",label:"Collect chapter grants",tip:"Claim Blue Marble before upgrading Mission Control."};
+      if (left && achieved(p)[1] && !p.campaign?.claimed.includes(1)) return {action:"program",label:"Collect chapter grants",tip:"Claim Breaking the Sky to finance your upgrades."};
+      if (left && achieved(p)[2] && !p.campaign?.claimed.includes(2)) return {action:"program",label:"Collect chapter grants",tip:"Claim Blue Marble before upgrading Mission Control."};
       if (left) return supply(p,name+" II · "+left);
       return { action:kind,label:"Inspect "+name,tip:"Upgrade "+name+" for "+bill.credits.toLocaleString("en-US")+" C"+
         (bill.research?" and "+bill.research+" RD to unlock lunar flights.":" to store the funds for Mission Control II.") };

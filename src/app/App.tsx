@@ -1,3 +1,4 @@
+import { calm } from "./sound";
 import { Navigation } from "./Navigation";
 import { Academy, FlightReview, clock } from "./FlightReview";
 import {Countdown, Preferences, useFlightFeedback, wantsCountdown} from "./Feedback";
@@ -72,6 +73,7 @@ import { useMission } from "./useMission";
 import "./interface.css";
 import "./range.css";
 import "./operations.css";
+import "./release.css";
 
 const distance = (n: number) =>
   Number.isFinite(n)
@@ -99,7 +101,7 @@ export default function App() {
   const dialog = s.approach || panel==="rescue" ? "navigation" : panel;
   // A restored approach has no previous menu. Keep its receipt visible on release.
   useEffect(()=>{ if (s.approach && !panel) D("navigation"); },[s.approach,panel]);
-  useFlightFeedback(s);
+  useFlightFeedback(s,active || m.mission.view === "map",m.paused);
   const [apsis,selectApsis] = useState<"Ap"|"Pe"|null>(null);
   const [steerDir, setSteerDir] = useState<-1 | 0 | 1>(0);
   const steerDirRef = useRef<-1 | 0 | 1>(0);
@@ -184,7 +186,7 @@ export default function App() {
     if (s.completion || m.mission.view === nextView) return;
     stopSteer();
     mapCam.current?.cancelDrag?.();
-    fade(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    fade(!calm() && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (map && (matched !== undefined || mapEntry !== null || !mapVisited)) {
       setMapEntry(matched ?? null);
       remountMap(n => n+1);
@@ -440,7 +442,7 @@ export default function App() {
   const radioMessage = radio && (
     <div className="flight-milo">
       <MiloGuide
-        title={radio.title}
+        title={radio.title ?? (sortie==="sounding"?"Milo · 3/4 · Fly to 15 km":undefined)}
         actions={
           radio.ack === "apPeSeen" ? (
             <button
@@ -699,6 +701,8 @@ export default function App() {
                   <span key={objectivesDone} className="progress-count">{objectivesDone}/{objectives.length}</span>
                   <span className="mission-next">{missionSummary}</span>
                   <ChevronDown aria-hidden="true" />
+                  {sortie==="sounding"&&flying&&!m.mission.program.rewarded&&
+                    <span className="altimeter-line" aria-hidden="true" style={{transform:"scaleX("+Math.min(1,s.maxAlt/15000)+")"}}/>}
                 </button>
                 <div id="flight-tasks" className="mission-tasks" hidden={!checklistOpen}>
                   <h2>{contractInfo!.name}</h2>
@@ -873,7 +877,7 @@ export default function App() {
           <button className="visit-moon-landing" onClick={m.openLunar}>Moon outpost · Visit base</button>}
       </main>
 
-      {s.completion && <MissionComplete navigate={()=>{m.finishCompletion(false,true);D("navigation")}} landing={s.body==="moon" && s.status==="landed"} flight={s} choose={base => { D(""); m.finishCompletion(base); }} />}
+      {s.completion && <MissionComplete program={m.mission.program} navigate={()=>{m.finishCompletion(false,true);D("navigation")}} landing={s.body==="moon" && s.status==="landed"} flight={s} choose={base => { D(""); m.finishCompletion(base); }} />}
       {dialog && !s.completion && (
         <Dialog
           locked={!!s.approach}

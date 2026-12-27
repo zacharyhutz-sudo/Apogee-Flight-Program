@@ -1,3 +1,4 @@
+import { calm } from "../../app/sound";
 import { useEffect, useRef } from "react";
 import { animateRange, focusOffset } from "./rangeLife";
 import type { Shore } from "./coast";
@@ -51,6 +52,7 @@ function terrainSignature(p: Program) {
 let rangeTimeMs = 0;
 
 interface Props {
+  covered:boolean;
   lighting: Lighting;
   program: Program;
   selected: Tile | null;
@@ -66,12 +68,14 @@ interface Props {
 export function EarthScene(props: Props) {
   const host = useRef<HTMLDivElement>(null),
     state = useRef(props);
+  const renderer=useRef<Phaser.Game|null>(null);
   state.current = props;
 
   useEffect(() => {
     const el = host.current!;
     let zoomState = props.zoom ?? 0, home = props.recenter ?? 0;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced={get matches(){return media.matches||calm()}};
     let focusKey = "", offsetX = 0, offsetY = 0, goal = {x:0,y:0};
     const badgeHits: Array<{ tile: Tile; x: number; y: number }> = [];
     const camera = isometricViewport(el, (tile, art) => {
@@ -287,7 +291,10 @@ export function EarthScene(props: Props) {
           camera.setOffset(0,0);
           goal = panel && p.selected ? focusOffset(p.selected,camera.origin(),camera.size(),panel,w,h) : {x:0,y:0};
         }
-        const blend = reduced.matches ? 1 : 1 - Math.exp(-delta / 72);
+        // The first collection prompt is actionable as soon as the inspector closes.
+        // Finish recentering before showing its targets, even on a slow phone.
+        const blend = reduced.matches || (p.guideFoundries && !p.selected)
+          ? 1 : 1 - Math.exp(-delta / 72);
         offsetX += (goal.x-offsetX)*blend;
         offsetY += (goal.y-offsetY)*blend;
         camera.setOffset(offsetX,offsetY);
@@ -645,14 +652,28 @@ export function EarthScene(props: Props) {
       banner: false,
       audio: { noAudio: true },
       input: { keyboard: false, mouse: false, touch: false },
-      fps: { target: 60 },
+      fps: { target: 60, limit: matchMedia("(pointer:coarse)").matches ? 30 : 60 },
     });
 
+    renderer.current=game;
     return () => {
+      renderer.current=null;
       camera.destroy();
+      if(game.loop.started && !game.loop.running)game.loop.wake();
       game.destroy(true);
     };
   }, []);
+
+  // Simulation and saving run independently of this purely visual loop.
+  // Suspend the island behind modal sheets after its first frame has rendered.
+  useEffect(()=>{
+    const game=renderer.current;
+    if(!game)return;
+    const covered=()=>{if(state.current.covered)game.loop.sleep()};
+    if(props.covered) game.events.once(Phaser.Core.Events.POST_RENDER,covered);
+    else if(game.loop.started&&!game.loop.running)game.loop.wake();
+    return ()=>{game.events.off(Phaser.Core.Events.POST_RENDER,covered)};
+  },[props.covered]);
 
   return (
     <div

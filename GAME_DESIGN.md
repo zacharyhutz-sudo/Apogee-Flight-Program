@@ -28,7 +28,7 @@ A player who once struggled to finance a launch should one day look back at Eart
 
 **Transport · Phase 12, first release.** A persistent logistics fleet operates alongside one manually piloted flight. Tankers supply a lunar-orbit depot. Automated carriers dock, take fuel, survey Mars and deliver prepaid cargo. Build an uncrewed research station from local inventory. Routes use compressed game timers and deterministic events, including offline catch-up. This does not simulate heliocentric trajectories or manual docking.
 
-**Transport · next release.** Expand the world catalog and shared inventory model. Add independent orbital states, transfer windows, maneuver planning, rendezvous, docking ports, propellant exchange and control handoff between piloted craft. Replace abstract timings only where flight physics support the route. Keep existing automated routes and saved cargo recoverable.
+**Transport · current scope.** Earth-orbit operations include maneuver planning, rendezvous, docking, propellant transfer and parked ships. Pathfinder offers a manual transfer and descent. Automated carriers retain their saved cargo and timers.
 
 **Mars · Phase 13, Pathfinder.** Building the survey station unlocks a dedicated lander. The player picks a compressed transfer window or an express departure, sets atmospheric entry angle and commands engine ignition. Flight checkpoints support free retries from entry. The model uses a fixed entry angle, exponential density, a heat index, chute braking and vertical powered descent. It does not model a free-flight heliocentric trajectory.
 
@@ -63,6 +63,20 @@ Extend the choice of destination beyond mineral yields. Each surveyed non-basalt
 A colony starts its optional ecosystem simulation with the first installation after both projects. Preserve existing saves, core production and colony stock until the player invests. The surface of a basalt colony stays airless. The simulation uses simplified game indices and gas fractions, with an inert remainder.
 
 At each shared season boundary, finish local production, update water, withdraw opted-in irrigation from ice above the reserve, then update fertility, atmosphere, wildlife and the healthy-season streak before harvest and trade. The new research rate applies to subsequent time. Active play, offline catch-up and the next-harvest preview use the same environmental transitions. Recovery restores bonuses without replacing equipment. Keep the four seasonal phases, installation choices, last irrigation use and streak in the save.
+
+## From launch to settlement · Phases 20–25
+
+A sponsored sounding, second foundry and orbital flight teach the player to pay for a launch, collect production and fund upgrades. Milo follows ten chapters from that first flight to a sustained biosphere. The station, orbital rescue, crew, manual Pathfinder landing and six rover sectors provide side missions. Standard guidance remains available for players who prefer the settlement game.
+
+## Release candidate · Phase 26
+
+**First session.** The objective is a self-directed loop. Choose a contract, understand the cost, launch, get paid, reinvest at the range and see a specific reason to fly again. The height bar measures actual progress on the 15 km flight. Preflight presents the sponsored option alongside the player's design. The debrief points to a next action. The first collection prompt also offers a direct button.
+
+**Economy.** Protect first payouts. Forecast a repeat using the current rocket, paid propellant, available storage and any eligible relief. A successful repeat of the Hop, Recovery or Orbit earns a surplus with its recommended rocket when storage permits. Reimburse up to half the fuel, capped at 220 units. Keep the payout independent of dry mass so adding unnecessary hardware cannot increase it.
+
+**Presentation.** On touch devices the island targets at most 30 frames per second and stops drawing under a modal panel. Production and the flight clock run independently. Reduced motion removes camera easing and optional animations. The mixer follows engine state, pauses with page visibility and keeps audio settings on this device.
+
+**Endgame.** Twelve medals form one constellation. The player can work toward the goals in any order, alongside or after the ten chapters. Derive progress from settled contracts, installed modules, rescue status, unloaded samples and established colonies. Record the first qualifying harvest streak per planet during both live and offline simulation. The finale remembers the player's first living world, pays once and leaves the save open for exploration.
 
 ## Engineering checks
 

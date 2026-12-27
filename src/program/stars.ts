@@ -175,6 +175,8 @@ export type Colony = {
 export type Site = { flight: Voyage } | { base: Colony };
 export type Network = {
   firstLiving?: number;
+  // A later drought cannot erase a world's first sustained biosphere.
+  gardens?: number[];
   atlas?: Atlas;
   elapsed?: number;
   seed: number;
@@ -287,7 +289,7 @@ export function travel(from: number, id: number, seed = 0) {
 }
 export function colony(n: Network | undefined, id: number) {
   const s = n?.sites[id];
-  return s && "base" in s ? s.base : undefined;
+  return s && typeof s === "object" && "base" in s ? s.base : undefined;
 }
 export function yards(n: Network) {
   return [home, ...n.sites.flatMap((_, i) => (colony(n, i)?.yard ? [i] : []))];
@@ -469,6 +471,20 @@ export function starOrder(p: Program, a: StarAction) {
   return "";
 }
 
+function recordGarden(n: Network, id: number) {
+  n.firstLiving ??= id;
+  n.gardens ??= [n.firstLiving];
+  if (!n.gardens.includes(id)) n.gardens.push(id);
+}
+
+// Older saves tracked only the first world. Recover other verifiable records on load.
+export function importGardens(n: Network) {
+  if (n.firstLiving !== undefined) recordGarden(n, n.firstLiving);
+  n.sites.forEach((s, id) => {
+    if (s && "base" in s && s.base.ecosystem?.streak === 3) recordGarden(n, id);
+  });
+}
+
 // Integrate only the interval after arrival. Split research at project completion.
 export function advanceStars(n: Network | undefined, seconds: number) {
   if (!n || !Number.isFinite(seconds) || seconds <= 0) return;
@@ -495,7 +511,7 @@ export function advanceStars(n: Network | undefined, seconds: number) {
       for (const { id, base, terrain } of active) {
         const e = base.ecosystem!;
         evolve(e, terrain, base.society?.focus ?? "balanced", base.ice);
-        if (e.streak === 3) n.firstLiving ??= id;
+        if (e.streak === 3) recordGarden(n, id);
         base.ice -= e.spent ?? 0;
       }
       season(n, kinds, storage);
@@ -571,7 +587,11 @@ export function validNetwork(n: Network) {
     !n.sites.length ||
     n.sites.length > limit ||
     n.sites.length % sectorSize !== 0 ||
-    (n.firstLiving !== undefined && (!Number.isInteger(n.firstLiving) || !n.sites[n.firstLiving] || !("base" in n.sites[n.firstLiving]!))) ||
+    (n.firstLiving !== undefined && (!validId(n.firstLiving) || !colony(n, n.firstLiving)?.ecosystem)) ||
+    (n.gardens !== undefined && (!Array.isArray(n.gardens) || !n.gardens.length ||
+      n.gardens.length > n.sites.length || n.gardens[0] !== n.firstLiving ||
+      new Set(n.gardens).size !== n.gardens.length ||
+      !n.gardens.every(id => validId(id) && !!colony(n, id)?.ecosystem))) ||
     !validAtlas(n)
   )
     return false;

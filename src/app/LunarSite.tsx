@@ -1,3 +1,4 @@
+import {Preferences} from "./Feedback";
 import {TraversePanel} from "./Traverse";
 import {Truck} from "lucide-react";
 import { Campaign } from "./Campaign";
@@ -267,6 +268,7 @@ export function LunarSite({ mission: m, bases, onBase }: {
     {modal === "colony" && <Dialog title="Lunar colony" close={()=>setModal(null)}>
       <button onClick={()=>setModal("program")}>Space Program</button>
       <ColonyPanel m={m} inspect={inspect}/>
+      <Preferences/>
     </Dialog>}
     {modal === "production" && <Dialog title="Lunar production" close={()=>setModal(null)}>
       <LunarProduction output={output} colony={c} ready={ready} collect={()=>collect("all")}/>

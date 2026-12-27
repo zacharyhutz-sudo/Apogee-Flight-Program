@@ -2,6 +2,40 @@
 
 See [Game design and roadmap](GAME_DESIGN.md) for current direction.
 
+[Play Apogee](https://zacharyhutz-sudo.github.io/Apogee-Flight-Program/)
+
+## Release candidate · Phase 26
+
+### Your first flight
+
+Choose **Let’s fly → Contracts → Prepare sponsored flight → Sponsored**. At the pad, keep the throttle at 100% and launch straight up. The sponsor supplies the rocket and covers any shortfall in the 150 propellant needed for launch. Reach 15 km for 450 credits, 5 research data (RD) and up to 150 propellant back. Choose **Return to base → Build → Build 2nd Solar Foundry**. Tap a gold badge to collect income. Open **Program** to claim your first patch and find the next objective.
+
+### Sound and motion
+
+Tap the music note on the opening screen to hear *First Light*. Open **More** at Earth, **Mission menu** in flight or **Colony progress and crew** on the Moon for music and effects volume, countdown and reduced motion. Sound and music start off on a new device. The engine responds to throttle and stops while paused. Music softens during a burn. The game keeps these preferences in this browser, separate from mission saves.
+
+### Repeat flights
+
+Check the net change before launching. These figures assume the named stock blueprint, no pilot bonuses, starting facilities and enough room in the bank.
+
+| Successful repeat | Rocket | Payout | Hardware | Net credits | Net propellant |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Kármán Line Hop | Pioneer Orbital | 800 | 670 | +130 | −220 |
+| Suborbital Recovery | Sparrow Rescue | 700 | 450 | +250 | −60 |
+| First Stable Orbit | Pioneer Orbital | 1,100 | 670 | +430 | −220 |
+
+Those three repeats return half the propellant cost, rounded down and limited to 220 units. The bank limits repeat credits. On a tight budget, complete a sponsored Atmospheric Sounding for the recovery grant described under [Flight insurance](#space-program--phase-22).
+
+### Constellation
+
+Open **Program → Medals** to track twelve optional goals. Each medal awards research once and lights one star. Complete all ten chapters and collect all twelve medals to reveal **Finish program**. It awards 500 RD once. Your ships, colonies and routes stay playable.
+
+- For **Flight & orbit**, complete three different fixed contracts, earn all nine patches, build every Meridian module and rescue Aurora.
+- For **Surface exploration**, return six samples on each world, install all three upgrades in one sector and bring home all 36 samples. Samples still on a rover count after unloading.
+- For **Beyond Sol**, establish three colonies, build an extrasolar shipyard, settle outside the Home sector and sustain life for three consecutive harvests on each of three different worlds. They can qualify at different times.
+
+Existing saves receive progress for recorded accomplishments. Earlier versions remembered the first living world. Other worlds count on upgrade if they still meet the three-harvest target, or when they next meet it. From this version on, a world that later declines keeps its place in the record.
+
 ## Planetary exploration · Phase 25
 
 **First drive.** Open **Moon → Rover → Deploy rover**. Tap a colored site to preview the route and its battery cost, choose **Drive**, then **Collect sample**. You can also steer with the arrow keys or the direction buttons. A ridge costs two energy and a crater blocks travel. **Return to lander** recharges the battery, unloads samples and adds findings to the sector log. If you get stranded, a tow leaves your cargo at its original sites for another trip.
@@ -47,7 +81,7 @@ Open **Program** on the Earth range, or **Colony progress and crew → Space Pro
 4. Fly Luna Scout for the flyby and outpost. Milo gives flight cues for stock craft. You steer, stage and brake. Flight times assume full power and prompt staging. Check your actual trajectory on the map. On the Moon, cancel lateral speed and touch down upright on extended legs below 15 m/s vertically and 10 m/s laterally.
 5. Build the lunar port and open Expeditions. Continue to Utopia, Callisto, the generation ship and a thriving extrasolar biosphere. The final patch stays earned even if conditions later deteriorate.
 
-**Flight insurance.** On fixed contracts, crashes and unsuccessful touchdowns before the first success return hardware costs and fuel up to tank space. Abandoning a flight, rotating contracts and repeats are excluded. First-success credits and chapter grants remain spendable above the bank limit. Repeat payouts and production still respect storage. In an underfunded program, a sponsored Sounding repeat bypasses the cooldown and restores a minimum balance of 670 credits and 440 propellant on success. Switch Milo off in Program to fly without ongoing director prompts.
+**Flight insurance.** On fixed contracts, crashes and unsuccessful touchdowns before the first success return hardware costs and fuel up to tank space. Abandoning a flight, rotating contracts and repeats are excluded. First-success credits and chapter grants remain spendable above the bank limit. Repeat payouts and production still respect storage. In an underfunded program, a sponsored Sounding repeat bypasses the cooldown and restores at least 440 propellant and 670 credits on success. After your first orbit, the credit minimum rises to 690 to cover Luna Scout. Switch Milo off in Program to fly without ongoing director prompts.
 
 ## Starting a program · Phase 20
 
@@ -135,11 +169,12 @@ In **Expeditions → Stars**, pick a surveyed planet and open **Biosphere**. Com
 
 These are game balance thresholds. The four-part habitability score gives equal weight to atmosphere, water, fertility and biodiversity. The weaker gas reading limits the atmosphere score. Surface vegetation, weather and water levels reflect the simulation. Progress continues offline.
 
-## Historical version 0.2 guide
+<details>
+<summary>Archived version 0.2 economy and missions</summary>
 
 Version 0.2 combines the full-screen flight simulator with an isometric Earth launch site, three repeatable contracts, and a persistent upgrade economy. New programs begin at Earth range. An existing v0.1 program resumes in its saved flight or map view. Tap the building icon beside the vehicle name to visit the site.
 
-## Play the Earth range milestone
+### Play the Earth range milestone
 
 1. Open **Contracts → Suborbital hop → Accept**, then launch at full thrust. At booster burnout around T+02:10, tap **Stage**. Cross 100 km to earn the base reward of 100 credits and 4 research. This sponsored flight is always available, even with an empty treasury.
 2. Tap the building icon to return to **Earth range**. Open **Facilities → Research Lab**, tap an outlined free plot, and confirm placement for 65 credits. One level of research lab adds 1 research to future contract rewards.
@@ -158,17 +193,15 @@ Fuel Storage cuts each paid ignition fee by 10 credits per level. The Research L
 
 Fees are deducted at ignition. Each dispatch uses a fresh vehicle, and a crash forfeits the fee. A qualifying flight receives its reward automatically once. Starting a new dispatch asks before retiring an existing flight. **Free simulation** flies the starter rocket without fees or rewards.
 
-## Publish the included build
+</details>
 
-1. Extract the ZIP. Upload the extracted contents to the root of a GitHub repository on `main`. The root should contain `README.md`, `package.json`, `src/`, and `docs/`.
-2. In **Settings → Pages**, select **Deploy from a branch**. Choose **main** and **/docs**, then save.
-3. Open the site URL shown in Pages settings when deployment finishes. The compiled game in `docs/` is ready to serve. All images, fonts, and game code ship with it.
+## Publishing
 
-For automatic builds after source changes, include `.github/workflows/pages.yml` and select **GitHub Actions** as the Pages source. Then push to `main` or run **Actions → Test and deploy Apogee → Run workflow**. The workflow installs locked dependencies, tests the simulator, builds the production files, runs the browser suite, and publishes if the repository uses Actions as its Pages source. With branch publishing, rebuild and commit `docs/` whenever you change the source.
+This repository builds and deploys on pushes to `main` through the [Pages workflow](.github/workflows/pages.yml). Run the local checks in [Develop and verify](#develop-and-verify) first. The self-contained `docs/` directory includes fonts, artwork, audio and the service worker. Serve it over HTTPS and keep the project path stable to preserve browser saves.
 
-[GitHub Pages publishing settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+<details>
+<summary>Archived version 0.2 guided flight</summary>
 
-## Fly the first mission
 
 1. Leave **Ascent guide** selected, set throttle to **100%**, and tap **Launch**. The guide adjusts attitude in response to altitude and velocity. You control staging and can take over pitch at any time.
 2. At approximately **T+02:10**, the booster empties. Tap **Stage**. The upper engine inherits your throttle. Early separation discards remaining booster propellant and asks for confirmation.
@@ -177,6 +210,8 @@ For automatic builds after source changes, include `.github/workflows/pages.yml`
 5. In map view, tap the fast-forward icon and select **5×** or **20×** to coast above 101 km. Try a short prograde burn near Ap and watch Pe rise. Choose retrograde to slow down. The flight plan records your first successful insertion, even if you later deorbit.
 
 The Flight deck opens the currently prepared vehicle. A fresh program has a free simulation ready. **Menu → Mission data → Restart** returns the vehicle to the pad and replaces the active flight after confirmation.
+
+</details>
 
 ## Flight controls
 
@@ -191,13 +226,13 @@ The Flight deck opens the currently prepared vehicle. A fresh program has a free
 | Explore the map | Drag to pan, pinch or scroll to zoom, or use zoom buttons | Tab to map controls |
 | Focus the camera | Track craft / Fit Earth | Tab to camera button |
 
-Pitch is local to the vehicle. Zero points up, and +90° points along the local horizontal in the initial downrange direction. The keyboard shortcuts apply when focus is on the flight console background. Focused buttons, sliders, and selectors retain their native keyboard behavior. The flag opens the flight plan and the list opens the event log. Opening a mission panel pauses an active flight. Use **Resume** when ready.
+Pitch is local to the vehicle. Zero points up, and +90° points along the local horizontal in the initial downrange direction. The keyboard shortcuts apply when focus is on the flight console background. Focused buttons, sliders, and selectors retain their native keyboard behavior. Open **Mission menu → Event log** to review the recorded flight. Opening a mission panel pauses an active flight. Use **Resume** when ready.
 
 ## Saves and offline play
 
 Flight state, propellant, attitude, stage, event log, selected view, and the milestone are written to IndexedDB at launch, staging, pilot input, and mission events. Active flight also checkpoints about every 1.5 seconds. A synchronous local checkpoint covers suspension or tab close. Reloading an active flight restores it paused at 1×.
 
-Version 2 saves include structures, upgrades, balances, contract receipts, program time, and the active flight. Existing version 1 local saves and JSON backups migrate as practice flights with an initial site. Use **Menu → Mission data → Export JSON** for a portable backup. Import validates the file and asks before replacing your mission. The save belongs to the browser and site path. A different device, private browsing session, or new Pages URL has its own save. Browsers supporting Web Locks allow one active flight tab per project.
+Version 7 saves include the range, crew, contract receipts, recorder, fleet, colonies, rovers and achievements. The loader accepts versions 1 through 7. Existing version 1 local saves and JSON backups migrate as practice flights with an initial site. Use **Mission menu → Mission data → Export JSON** for a portable backup. Import validates the file and asks before replacing your mission. The save belongs to the browser and site path. A different device, private browsing session, or new Pages URL has its own save. Browsers supporting Web Locks allow one active flight tab per project.
 
 Open the deployed site online once so the service worker can finish caching its assets. It can then reopen offline from the same URL. On an iPhone, the hosted game can also be added to the Home Screen. Localhost and HTTPS support the offline worker. A local HTTP server is required to preview the compiled files.
 
@@ -219,7 +254,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-On Linux CI use `npx playwright install --with-deps chromium`. The workflow does this automatically. To preview the built release, run `npm run preview`. To reproduce the GitHub project-path layout, run `node scripts/preview.mjs` and open `http://127.0.0.1:4173/apogee/`.
+On Linux CI use `npx playwright install --with-deps chromium`. Run the tests locally before pushing. The Pages workflow builds and deploys from main. To preview the built release, run `npm run preview`. To reproduce the GitHub project-path layout, run `node scripts/preview.mjs` and open `http://127.0.0.1:4173/apogee/`.
 
 | Directory | Responsibility |
 | --- | --- |
@@ -229,19 +264,19 @@ On Linux CI use `npx playwright install --with-deps chromium`. The workflow does
 | `src/game/orbital/` | Interactive vector map projected from the active flight state |
 | `src/program/` | Facility placement, upgrade costs, contract eligibility, settlement and program validation |
 | `src/persistence/` | Save schema, version validation, IndexedDB transactions, and checkpoint recovery |
-| `public/` | PWA manifest, icons, original pixel art, and third-party notices |
+| `public/` | PWA manifest, icons, pixel art, music, effects and third-party notices |
 | `scripts/` | Original artwork generator, offline build step, and subpath test server |
 | `tests/` | Physics, save validation, and browser acceptance tests |
 | `docs/` | Prebuilt static release for GitHub Pages |
 
 ### Simulation assumptions
 
-The polar survey flies in a fixed meridional plane from an equatorial launch origin. Latitude is derived from the live position vector. The extra payload enters thrust-to-weight, drag acceleration and delta-v calculations. The Earth-centred 2D simulation uses SI units, spherical gravity, a stationary exponential atmosphere, constant stage thrust and specific impulse, and continuous propellant loss. Powered flight advances in fixed 50 ms steps. Elliptical vacuum coasts use Kepler's equation. Near-radial and open paths keep fixed-step numerical integration. Warp checks for the atmospheric boundary along the path and drops to 1× before re-entry. The map and side view share position, velocity, stage, fuel, and clock.
+The Earth-centred 2D simulation uses SI units, spherical gravity, a stationary exponential atmosphere, constant stage thrust and specific impulse, and continuous propellant loss. Powered flight advances in fixed 50 ms steps. Elliptical vacuum coasts use Kepler's equation. Near-radial and open paths keep fixed-step numerical integration. Warp checks for the atmospheric boundary along the path and drops to 1× before re-entry. The map and side view share position, velocity, stage, fuel, and clock.
 
 The displayed delta-v is the remaining ideal stage budget. The map shows the instantaneous ballistic path, so it changes during a burn. The range, camera scale, sprite dimensions, and artwork are illustrative. The vehicle specifications and guide tuning were chosen for this game.
 
 ### Acceptance checks
 
-The automated suite exercises the full guided flight through the real HUD, map switching, warp, state-vector preservation across reload, JSON round trips, offline cold reload, manual controls, and touch-target sizes. Browser projects cover desktop at 1360×900, portrait at 390×844, and landscape at 844×390 in Chromium. The tests advance animation timestamps during long flights and retain the production fixed-step physics.
+The test suite covers the guided opening, blueprint costs, flight controls, warping, docking, crew, return to base, rover trips, progression, save migration, seasonal production, sound, medal claims and continued play after the finale. Browser projects use Chromium at 1360×900, 390×844 and 844×390. The compact first-flight test also sets 320×568. Long-flight tests accelerate animation timestamps while keeping the production physics step.
 
-The live Pages deployment and a physical iPhone Safari run remain field checks. After upload, fly the first orbit on the phone, rotate between orientations, reload once in orbit, and reopen the installed app offline. On the site, place a building, upgrade the pad, and reopen the game to verify the same facilities and balances. The next blueprint milestone is the modular rocket workshop.
+Before a public launch, try the installed game on physical phones, including iPhone Safari. Start a fresh program, rotate during ascent, interrupt audio, return from the background and reload while offline. Verify an existing career before and after the update. Ask first-time players to reach the Moon without coaching and note the first decision where they get stuck.

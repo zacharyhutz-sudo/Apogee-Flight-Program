@@ -1,5 +1,7 @@
+import { RangeTitle, MusicSwitch } from "./RangeTitle";
 import { FleetPanel } from "./FleetPanel";
 import { Navigation } from "./Navigation";
+import { honors } from "../program/honors";
 import { Campaign } from "./Campaign";
 import { nextPlan, type Plan } from "../program/campaign";
 import { Flag } from "lucide-react";
@@ -60,7 +62,7 @@ import {
   clearingQuote,
   costShortfall,
   contractCooldownRemainingMs,
-  contractVehicle, fuelGrant, inspectContractBlueprint,
+  contractVehicle, flightBudget, fuelGrant, inspectContractBlueprint,
   ensureCrew,
   ensureRotatingBoard,
   hasRotatingContracts,
@@ -374,26 +376,27 @@ export function LaunchSite({
   const skipTour = () => m.updateTutorial({ status: "off", collectionTip: false });
   const finishTour = () => m.updateTutorial({ status: "complete", collectionTip: true });
 
-  const contractsTour = touring && tutorial.contractsStep !== "done";
+  const contractsTour = needsFlight && tutorial.contractsStep !== "done";
   const contractsStepNum = typeof tutorial.contractsStep === "number" ? tutorial.contractsStep : 0;
 
   function siteGuide() {
     if (!m.loaded) return null;
     if (tutorial.status === "welcome")
-      return <MiloGuide title="Milo Voss · Range crew" actions={<>
+      return <MiloGuide title="Milo Voss · Launch director" actions={<>
         <button className="primary" onClick={() => m.updateTutorial({ status: "active", contractsStep: 0, vabStep: 0, apPeSeen: false })}>Let’s fly</button>
         <button onClick={skipTour}>Skip tutorial</button>
-      </>}>Ready for launch? I’ll help you fly a sponsored rocket to 15 km and build your first expansion.</MiloGuide>;
+        <MusicSwitch/>
+      </>}>Welcome aboard. Fly a rocket to 15 km, earn 450 credits and build your next foundry.</MiloGuide>;
     if (needsFlight)
-      return <MiloGuide dismiss={skipTour}>{resumeFlight
+      return <MiloGuide title="Milo · 1/4 · Choose a mission" dismiss={skipTour}>{resumeFlight
         ? "Your sounding rocket is ready on the flight deck. Tap Resume to launch."
-        : "First stop: open Contracts. I’ll show you how missions, payouts, and free simulations work."}</MiloGuide>;
+        : "Open Contracts and pick Atmospheric Sounding. The sponsor provides your first rocket."}</MiloGuide>;
     if (buildingLesson && hasTwoFoundries)
       return <MiloGuide actions={<button className="primary" onClick={finishTour}>Got it</button>}>
         Two foundries on the range! Open Program to collect your first patch. Fly Kármán Line Hop with Pioneer Orbital and stage at burnout.
       </MiloGuide>;
     if (buildingLesson)
-      return <MiloGuide actions={<button onClick={() => {
+      return <MiloGuide title="Milo · 4/4 · Expand the range" actions={<button onClick={() => {
         if (placing === "foundry" && !movingFrom) cancel();
         finishTour();
       }}>Keep my resources</button>} dismiss={skipTour}>
@@ -402,10 +405,13 @@ export function LaunchSite({
             ? "Pick an open plot or use the one marked on the map. Tap Confirm to build."
             : "Open Build and choose Solar Foundry. A second one earns credits faster."}
       </MiloGuide>;
-    if (collectTip)
-      return <MiloGuide dismissLabel="Dismiss collection tip" dismiss={() => m.updateTutorial({ collectionTip: false })}>
-        Credits ready! Tap the gold badge over a Solar Foundry to move them into your bank.
+    if (collectTip) {
+      const foundry=p.buildings.find(b=>b.kind==="foundry");
+      return <MiloGuide dismissLabel="Dismiss collection tip" dismiss={() => m.updateTutorial({ collectionTip: false })}
+        actions={foundry && <button onClick={()=>triggerCollect("foundry",foundry)}>Collect credits</button>}>
+        Credits ready! Tap a gold badge or collect here to fill your bank.
       </MiloGuide>;
+    }
     if (selected || tutorial.status !== "off" || tutorial.hideInvite) return null;
     return (
       <div className="milo-invite">
@@ -432,7 +438,10 @@ export function LaunchSite({
   const completed = CONTRACT_JOBS.filter(job=>p.completed[job]>0);
   const plan = panel==="board" ? nextPlan(p) : undefined;
   const suggested = plan?.job;
+  const firstOffer=needsFlight && !p.completed.sounding && openJob("sounding") && (filter==="Open"||filter==="All");
   const grants = p.campaign?.earned.filter(i=>!p.campaign?.claimed.includes(i)).length ?? 0;
+  const medalReady = !grants && !panel && !selected && !p.campaign?.finale &&
+    honors(p).some(item=>item.earned && !p.campaign?.medals?.includes(item.id));
   function follow(step:Plan) {
     cancel();
     P(null);
@@ -493,6 +502,7 @@ export function LaunchSite({
   return (
     <main className="game site-game" aria-label="Earth launch site">
       <EarthScene
+        covered={!!panel}
         lighting={lighting}
         zoom={zoom} recenter={home}
         program={p}
@@ -542,9 +552,11 @@ export function LaunchSite({
           </button>
         </header>
 
+        {m.loaded && !selected && !panel && !hasActiveFlight && tutorial.status==="welcome" && <RangeTitle/>}
         {!selected && <button className={"program-open"+(bases.length>1?" multi":"")} aria-label="Space Program"
           disabled={buttonsDisabled} onClick={()=>P("program")}><Flag size={16}/> Program
           {grants>0 && <b aria-label={grants+" grants ready"}>+{grants}</b>}
+          {medalReady && <span className="medal-dot" aria-label="Medal ready"/>}
         </button>}
         {m.loaded && !panel && <BaseNavigator bases={bases} current="sol/earth" visit={onBase} />}
         <button
@@ -841,7 +853,6 @@ export function LaunchSite({
                       {contractsStepNum < 2 ? (
                         <button
                           type="button"
-                          className="primary"
                           onClick={() => m.updateTutorial({ contractsStep: contractsStepNum + 1 })}
                         >
                           Next
@@ -859,10 +870,10 @@ export function LaunchSite({
                   }
                 >
                   {contractsStepNum === 0
-                    ? "Contracts fund your space program with Credits (C) and Research Data (RD). Use Free simulation at the top anytime to test a rocket at zero credit or fuel cost."
+                    ? "Tap Prepare sponsored flight to earn credits and research. Free simulation is for practice."
                     : contractsStepNum === 1
-                      ? "Each Program Milestone shows its goal, estimated hardware & propellant cost, mass, and payout. Upgrading Mission Control unlocks Tier 2 contracts at Lv 2 and Rotating Contracts at Lv 3."
-                      : "Let’s start with Atmospheric Sounding (reach 15 km). The sponsor covers hardware (0 C) if you use their rocket, or you can fly your own VAB blueprint. Tap Prepare on Atmospheric Sounding to continue!"}
+                      ? "Check your costs before launch. Your first successful flight pays in full, even if the bank fills up."
+                      : "Choose Atmospheric Sounding. In Preflight, use Sponsored and save your credits for the foundry."}
                 </MiloGuide>
               ) : (
                 needsFlight && (
@@ -871,9 +882,14 @@ export function LaunchSite({
                   </MiloGuide>
                 )
               )}
+              {firstOffer && <article className="first-offer">
+                <div><Patch name={CONTRACTS.sounding.name}/><div><small>FIRST FLIGHT · 15 KM</small><strong>Atmospheric Sounding</strong></div></div>
+                <p>Rocket supplied · 150 propellant</p>
+                <p>Earn 450 credits and {quote(p,"sounding",contractVehicle(p,"sounding"),"").research} RD. Recover up to 150 propellant on success.</p>
+                <button className="primary" aria-label="Accept Atmospheric Sounding" onClick={()=>pick("sounding")}>Prepare sponsored flight <ArrowRight size={16}/></button>
+              </article>}
               <button
                 className="practice-btn"
-                data-milo-focus={contractsTour && contractsStepNum === 0}
                 onClick={() => pick("practice")}
               >
                 <Rocket />
@@ -984,12 +1000,13 @@ export function LaunchSite({
               <h3 className="contract-section-title">Program Milestones</h3>
               {!visibleJobs.length && <p>{filter==="Completed"?"Complete a contract to earn your first patch.":"Check All for unlock requirements."}</p>}
               <div className="contract-list">
-                {visibleJobs.map((job) => {
+                {visibleJobs.filter(job=>!firstOffer||job!=="sounding").map((job) => {
                   const c = CONTRACTS[job];
                   const recommended = job===suggested ? plan?.blueprint : undefined;
                   const check = job === "sounding" ? null : inspectContractBlueprint(p, job, recommended??p.activeBlueprintId);
                   const vehicle = check?.vehicle ?? contractVehicle(p, job);
-                  const q = quote(p, job, vehicle);
+                  const q = quote(p, job, vehicle, "");
+                  const budget = flightBudget(p,job,vehicle,"");
                   const mcLv = level(p, "command");
                   const remMs = contractCooldownRemainingMs(p, job, nowMs);
                   const reason =
@@ -1003,8 +1020,7 @@ export function LaunchSite({
                       className={
                         "contract" + (reason ? " contract-locked" : "")
                       }
-                      data-milo-focus={contractsTour && contractsStepNum === 1 && job === "sounding"}
-                      key={job} data-next={job===suggested}
+                          key={job} data-next={job===suggested}
                     >
                       <header>
                         <Patch name={c.name} earned={p.completed[job]>0}/>
@@ -1015,8 +1031,9 @@ export function LaunchSite({
                       </header>
                       <p>{c.goal}</p>
                       {job===suggested && check?.vehicle && <small>{vehicle.name} · {check.error || "Preflight checks passed"}</small>}
-                      {fuelGrant(p,job)>0 && <small>First success · up to +{fuelGrant(p,job)} propellant</small>}
-                      {p.credits - q.hardwareCost + q.credits + q.firstTimeBonus > caps.credits && <small className="lock-note">{q.isRepeat?"Repeat payout exceeds bank space. Upgrade the Credit Bank first.":"First payout protected above bank capacity."}</small>}
+                      {!q.isRepeat && fuelGrant(p,job)>0 && <small>First success · up to +{fuelGrant(p,job)} propellant</small>}
+                      {q.isRepeat && <small className="net-pay">{budget.reserve?"Sponsored relief":vehicle.sponsored?"Net on success":vehicle.name+" · Net"} · {budget.net>=0?"+":""}{budget.net} C · {budget.fuel>=0?"+":""}{budget.fuel} propellant</small>}
+                      {p.credits - q.hardwareCost + q.credits + q.firstTimeBonus > caps.credits && <small className="lock-note">{q.isRepeat?"Bank limit applied to the projected payout.":"First payout protected above bank capacity."}</small>}
                       <div className="cost-strip">
                         <span>
                           <Coins size={13} />
@@ -1027,7 +1044,7 @@ export function LaunchSite({
                         <span>
                           <Flame size={13} />
                           {vehicle.sponsored
-                            ? `${q.propellantCost.toLocaleString("en-US")} Prop`
+                            ? `${Math.min(q.propellantCost, Math.floor(p.propellant))} Prop`
                             : `~${q.propellantCost.toLocaleString("en-US")} Prop`}
                         </span>
                         <span>
@@ -1037,7 +1054,7 @@ export function LaunchSite({
                       </div>
                       <div className="mission-row">
                         <span className="payout-chip">
-                          +{q.credits.toLocaleString("en-US")} C
+                          +{(q.isRepeat?budget.payout:q.credits).toLocaleString("en-US")} C
                           {q.firstTimeBonus > 0
                             ? ` (+${q.firstTimeBonus.toLocaleString("en-US")} 1st)`
                             : ""}{" "}
@@ -1047,7 +1064,7 @@ export function LaunchSite({
                         <button
                           className={reason ? "" : job===suggested ? "primary" : "secondary"}
                           disabled={Boolean(reason)}
-                          data-milo-focus={needsFlight && job === "sounding" && !reason && (!contractsTour || contractsStepNum === 2)}
+                          
                           aria-label={"Accept " + c.name}
                           onClick={() => recommended && plan ? follow(plan) : pick(job)}
                         >

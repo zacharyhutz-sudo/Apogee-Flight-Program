@@ -10,6 +10,7 @@ const types = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".png": "image/png",
+  ".mp3": "audio/mpeg",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".webmanifest": "application/manifest+json",
